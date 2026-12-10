@@ -13,6 +13,7 @@ O produto atendia um dono único, sem autenticação. Passa a atender vários pa
 - **Cadastro com e-mail repetido:** 409 `email_ja_cadastrado`.
 - **Isolamento:** `usuario_id` em `produtos`, `vendas` e `previsoes`; toda consulta filtra por ele; o `usuarioId` vem só da sessão e nunca do corpo, da query ou do LLM; id de outro padeiro responde 404; a V7 barra produto de outro padeiro em `salvar_previsao`; o banco reforça com `unique (id, usuario_id)` em `produtos` e chave estrangeira composta em `vendas`.
 - **Rate limit:** rotas `/auth` por IP; `POST /previsao` por padeiro e por IP. O servidor confia no proxy para ver o IP real.
+- **Deploy:** a inicialização roda `npm run db:migrate && npm run db:seed && npm start`. O seed é idempotente e só mexe na conta de demonstração quando `DEMO_SENHA` está definida; sem ele no deploy, a conta que recebeu os dados existentes ficaria com a senha inválida da migration.
 - **Dados existentes:** a migration 003 atribui as linhas existentes a um padeiro de demonstração com `senha_hash` inválido; o seed grava o hash verdadeiro, a partir de `DEMO_SENHA`, e nunca há senha padrão no código.
 
 ## Alternativas descartadas
