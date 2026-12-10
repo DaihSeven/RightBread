@@ -14,7 +14,7 @@ O produto atendia um dono único, sem autenticação. Passa a atender vários pa
 - **Isolamento:** `usuario_id` em `produtos`, `vendas` e `previsoes`; toda consulta filtra por ele; o `usuarioId` vem só da sessão e nunca do corpo, da query ou do LLM; id de outro padeiro responde 404; a V7 barra produto de outro padeiro em `salvar_previsao`; o banco reforça com `unique (id, usuario_id)` em `produtos` e chave estrangeira composta em `vendas`.
 - **Rate limit:** rotas `/auth` por IP; `POST /previsao` por padeiro e por IP. O servidor confia no proxy para ver o IP real.
 - **Deploy:** a inicialização roda `npm run db:migrate && npm run db:seed && npm start`. O seed é idempotente e só mexe na conta de demonstração quando `DEMO_SENHA` está definida; sem ele no deploy, a conta que recebeu os dados existentes ficaria com a senha inválida da migration.
-- **Dados existentes:** a migration 003 atribui as linhas existentes a um padeiro de demonstração com `senha_hash` inválido; o seed grava o hash verdadeiro, a partir de `DEMO_SENHA`, e nunca há senha padrão no código.
+- **Dados existentes:** a migration 003 atribui as linhas existentes a um padeiro de demonstração com `senha_hash` inválido; o seed grava o hash verdadeiro, a partir de `DEMO_SENHA`, e nunca há senha padrão no código. Premissa: todos os dados existentes hoje são fictícios, do seed. Regra para o futuro: antes de aplicar a migration num banco com dados reais, criar uma conta privada para o dono desses dados e reatribuí-los a ela, para que não fiquem na conta pública de demonstração.
 
 ## Alternativas descartadas
 
