@@ -28,8 +28,8 @@ O produto atendia um dono único, sem autenticação. Passa a atender vários pa
 
 - **Sem revogação:** o logout só apaga o cookie; um token roubado vale até expirar. Trocar `SESSION_SECRET` em produção desconecta todos os padeiros, o que é aceitável.
 - **Enumeração de e-mails:** o cadastro revela se um e-mail existe (409). Aceito nesta escala.
-- **Sem recuperação de senha nem confirmação de e-mail:** quem esquecer a senha cria outra conta, e o e-mail não é verificado. É limitação declarada no README, não bug.
+- **Sem recuperação de senha nem confirmação de e-mail:** quem esquecer a senha cria outra conta, e o e-mail não é verificado. É limitação a declarar no README (planejado, no PR do README, que hoje só tem o título), não bug.
 - **Cota do modelo dividida:** o cadastro aberto divide o limite gratuito entre todos os padeiros; o rate limit por padeiro e por IP reduz o risco, mas não o elimina.
-- **Dado pessoal:** o e-mail é dado pessoal (LGPD); o README avisa que é um projeto acadêmico e pede para não usar dados reais.
+- **Dado pessoal:** o e-mail é dado pessoal (LGPD); o README deve avisar que é um projeto acadêmico e pedir para não usar dados reais (planejado, no PR do README).
 - **Testes:** quase todos precisam de um padeiro logado, resolvido por um helper único; entram a eval 8 e o ajuste da eval 5.
 - **Migration em produção:** a 003 altera três tabelas no `main` do Neon e deve ser testada antes num branch copiado.
