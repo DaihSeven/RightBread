@@ -529,7 +529,7 @@ Um serviço único: o backend serve o `frontend/dist`. O build roda `npm run bui
 | `LLM_PRICE_IN_PER_1M`, `LLM_PRICE_OUT_PER_1M` | Preço por milhão de tokens (opcional, padrão 0) | Qualquer um |
 | `PORT` | Porta do servidor (padrão 3000) | Plataforma |
 | `RATE_LIMIT_PREVISAO_POR_HORA` | Limite do `POST /previsao`, por padeiro e por IP (padrão 10) | Qualquer um |
-| `SESSION_SECRET` | **Obrigatória.** Texto aleatório de pelo menos 32 caracteres, que assina o token de sessão | Codespaces secrets (um valor por pessoa), plataforma (valor próprio). No CI, um valor fixo de teste no workflow |
+| `SESSION_SECRET` | **Obrigatória.** Texto aleatório de pelo menos 32 caracteres, que assina o token de sessão | Codespaces secrets (um valor por pessoa), plataforma (valor próprio). No CI, um valor fixo de teste no workflow (planejado: o `ci.yml` atual ainda não o define) |
 | `SESSION_DIAS` | Validade da sessão em dias (opcional, padrão 7) | Qualquer um |
 | `RATE_LIMIT_AUTH_POR_15MIN` | Limite de `POST /auth/login` e `POST /auth/cadastro` por IP (opcional, padrão 10) | Qualquer um |
 | `DEMO_SENHA` | Senha da conta de demonstração criada pelo seed; sem ela o seed não cria a conta | Codespaces secrets, plataforma |
@@ -673,7 +673,7 @@ projeto/
 ## 11. Harness e CI
 
 - **Husky:** `pre-commit` roda `npm run lint && npm run typecheck`; `commit-msg` roda `commitlint --edit` com `@commitlint/config-conventional`. O CI repete a checagem do commitlint nos commits do PR para pegar `--no-verify`. O commitlint roda **só em pull request**, não em push na `main`: a `main` protegida não recebe push direto, então todo commit chega por PR, que já valida todos os commits; as mensagens de merge do GitHub são ignoradas pelo commitlint por padrão.
-- **CI** (`.github/workflows/ci.yml`, em todo PR e em push na `main`): jobs `quality` (lint, type check, commitlint), `test`, `e2e`, `evals` e `security` (`gitleaks` e `npm audit --audit-level=high`). Os jobs com banco usam um Postgres 16 como container de serviço. Os jobs `test`, `e2e` e `evals` definem um `SESSION_SECRET` de teste, fixo no workflow (o valor não protege dado real); os cinco checks obrigatórios da `main` não mudam de nome.
+- **CI** (`.github/workflows/ci.yml`, em todo PR e em push na `main`): jobs `quality` (lint, type check, commitlint), `test`, `e2e`, `evals` e `security` (`gitleaks` e `npm audit --audit-level=high`). Os jobs com banco usam um Postgres 16 como container de serviço. Planejado, com o PR de autenticação (o `ci.yml` atual ainda não tem `SESSION_SECRET`): os jobs `test`, `e2e` e `evals` definirão um `SESSION_SECRET` de teste, fixo no workflow (o valor não protege dado real); os cinco checks obrigatórios da `main` não mudam de nome.
 - **Agente de revisão:** CodeRabbit, instalado como GitHub App no repositório público, configurado em `.coderabbit.yaml` para exigir: critério C# citado, teste para o código novo e nenhum segredo. Alternativa: Claude Code Action.
 - **Main protegida:** regra para a `main` exigindo PR e os checks `quality`, `test`, `e2e`, `evals` e `security` verdes, valendo também para administradores. Sem exigência de aprovação de revisor, porque o projeto é solo e ninguém aprova o próprio PR. Não há push direto.
 - **Credencial do Postgres no CI:** a `TEST_DATABASE_URL` do `ci.yml` (`postgres://postgres:postgres@localhost:5432/paocerto_test`) é a credencial do container Postgres efêmero do job, não um segredo; fica uma única vez em um bloco `env:` no topo do workflow, e o `.coderabbit.yaml` tem uma exceção explícita só para essa string. Qualquer outra string de conexão continua proibida em arquivo versionado.
@@ -711,7 +711,7 @@ jobs:
     env:
       LLM_PROVIDER: fake
       TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/paocerto_test
-      # SESSION_SECRET: valor fixo de teste (mínimo de 32 caracteres), definido no workflow; não protege dado real
+      # planejado (PR de autenticação): SESSION_SECRET com valor fixo de teste (mínimo de 32 caracteres); o ci.yml atual não o define
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
