@@ -217,7 +217,7 @@ Tela inicial do app, de uma coluna e funcional no celular, com duas formas alter
 4. **Erros:** 422 junto do campo; 401 como "E-mail ou senha incorretos."; 409 como "Este e-mail já está cadastrado."; 429 como "Muitas tentativas. Tente de novo em alguns minutos."; 503 com opção de tentar de novo.
 5. **Estado de sessão:** ao abrir o app, o frontend chama `GET /auth/eu`. Com 200, mostra as três abas; com 401, mostra a tela de acesso. Sem sessão, nenhuma aba aparece.
 6. **Cabeçalho:** mostra o e-mail do padeiro e o botão "Sair", que chama `POST /auth/logout`, apaga o estado em memória (produtos, previsão gerada, para que a próxima pessoa no mesmo aparelho não veja dados do padeiro anterior) e volta à tela de acesso.
-7. **Sessão expirada:** qualquer resposta 401 numa chamada leva à tela de acesso, com o aviso "Sua sessão expirou. Entre de novo."
+7. **Sessão expirada:** só uma resposta 401 com código `nao_autenticado`, numa chamada protegida, leva à tela de acesso, com o aviso "Sua sessão expirou. Entre de novo." O 401 `credenciais_invalidas` do `POST /auth/login` mostra apenas "E-mail ou senha incorretos." na própria tela de acesso, sem o aviso de sessão expirada.
 8. **Primeiro acesso:** uma conta nova não tem produtos; a orientação "Cadastre o primeiro produto" das telas passa a ser o primeiro contato do padeiro com o sistema.
 9. O cookie vai junto das chamadas automaticamente, porque a origem é a mesma (7.4).
 
