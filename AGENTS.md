@@ -19,7 +19,7 @@ Critérios de aceite: `specs/previsao-estoque.md`. Decisões de arquitetura: `do
 | `npm run evals` | Vitest em `evals/`: as evals 3, 4, 6 e 7 (cliente fake), as live 1 e 2 (provedor real; sem configuração do provedor elas são puladas na máquina local e reprovam no CI) e o teste `infra: smoke`; a live 5 chega num PR seguinte |
 | `npm run db:migrate` / `npm run db:seed` | Migrações (idempotentes, em `backend/db/migrations/`) e seed (só insere se `produtos` estiver vazia); leem `DATABASE_URL` |
 
-`tests/` e `e2e/` cobrem C1, C2, C3, C4, C5, C6, C8, C9, C11 e C12; `evals/` cobre C4 (eval 1), C5, C7, C9, C10 e C11 (a de provedor real para C13, eval 5, ainda não existe). Os testes e o e2e usam só `TEST_DATABASE_URL` e se recusam a rodar se ela for igual a `DATABASE_URL`. Husky roda `npm run lint && npm run typecheck` no `pre-commit` e `commitlint` no `commit-msg`; o agente grava o log de cada execução em `logs/agent.log` (no `.gitignore`); o CI (`.github/workflows/ci.yml`) tem os jobs `quality`, `test`, `e2e`, `evals` e `security`.
+`tests/` cobre C3, C4, C5, C6, C8, C9, C11 e C12 e `e2e/` cobre C1 e C2; `evals/` cobre C4 (eval 1), C5, C7, C9, C10 e C11 (a de provedor real para C13, eval 5, ainda não existe). Os testes e o e2e usam só `TEST_DATABASE_URL` e se recusam a rodar se ela for igual a `DATABASE_URL`. Husky roda `npm run lint && npm run typecheck` no `pre-commit` e `commitlint` no `commit-msg`; o agente grava o log de cada execução em `logs/agent.log` (no `.gitignore`); o CI (`.github/workflows/ci.yml`) tem os jobs `quality`, `test`, `e2e`, `evals` e `security`.
 
 Teste de tool calling dos provedores de LLM (Gemini principal, Groq reserva), sem dependências, com as chaves vindas do ambiente:
 

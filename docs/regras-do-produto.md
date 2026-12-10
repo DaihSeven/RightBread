@@ -646,7 +646,7 @@ projeto/
 | `npm run lint` / `npm run typecheck` | ESLint e `tsc --noEmit` |
 | `npm test` | Testes de unidade e integração |
 | `npm run test:e2e` | Playwright |
-| `npm run evals` | As 8 evals |
+| `npm run evals` | As 8 evals (a 5 e a 8 ainda planejadas) |
 | `npm run db:migrate` / `npm run db:seed` | Migrações e seed |
 
 ### 10.3 Contexto do agente
@@ -777,7 +777,7 @@ flowchart LR
 | Frontend e backend | Seções 5 e 7: telas, API própria, banco persistente, chave só no backend, validação e tratamento de erro; acesso por e-mail e senha com dados isolados por padeiro (5.0, RN13 a RN15) |
 | Integração com LLM e agente | Seção 6: 2 tools com description e schema, loop com `MAX_ITER`, structured output, prompts em arquivo, provedor por variável de ambiente |
 | Confiabilidade do agente | 6.2 e C11 e C12 (erros tratados), 6.7 e eval 5 (injection via tool), 6.8 (log com argumentos e resultado, mais custo e latência) |
-| Evals | Seção 9.2: 8 evals no CI, com recusa (3) e parada (4), cobrindo as duas tools |
+| Evals | Seção 9.2: 8 evals no CI (a 5 e a 8 ainda planejadas), com recusa (3) e parada (4), cobrindo as duas tools |
 | Contexto para o agente | Seção 10.3: AGENTS.md real, CLAUDE.md com `@AGENTS.md`, 1 skill e 1 subagent com symlink |
 | Harness e CI | Seção 11: Husky, commitlint, CI com lint, type check, testes e evals, main protegida, scan de segredos e checagem de dependências |
 | Revisão e histórico | Seções 10.4 e 11: agente de revisão, PRs pequenos que citam a spec, comentários respondidos em commits, template de PR |
