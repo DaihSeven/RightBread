@@ -4,7 +4,7 @@ import { criarFabricaLlm } from './agent/llm/configuracao';
 import type { LlmClient } from './agent/llm/tipos';
 import { criarRegistroAgente, type RegistroAgente } from './agent/log';
 import { rotaNaoEncontrada, tratarErros } from './erros';
-import { lerLimitePrevisao, lerTrustProxy } from './limite-uso';
+import { lerLimitePrevisao, lerTrustProxy, limitePrevisao } from './limite-uso';
 import { rotasPrevisao } from './rotas/previsao';
 import { rotasPrevisoes } from './rotas/previsoes';
 import { rotasProdutos } from './rotas/produtos';
@@ -31,6 +31,9 @@ export function criarApp(pool: pg.Pool, opcoes: OpcoesApp = {}): express.Express
   app.disable('x-powered-by');
   app.set('trust proxy', opcoes.trustProxy ?? lerTrustProxy(process.env));
   app.use(rotaSaude(pool));
+  // C20: o limite do POST /previsao fica antes do parser de JSON, para toda chamada contar (seção 7.4),
+  // inclusive as de corpo malformado ou acima de 100 KB, e para o 429 sair antes de qualquer outra coisa.
+  app.post('/previsao', limitePrevisao(opcoes.limitePrevisaoPorHora ?? lerLimitePrevisao(process.env)));
   app.use(express.json({ limit: '100kb' })); // seção 7.4
   app.use(rotasProdutos(pool));
   const agora = opcoes.agora ?? (() => new Date());
@@ -40,7 +43,6 @@ export function criarApp(pool: pg.Pool, opcoes: OpcoesApp = {}): express.Express
       agora,
       criarLlm: opcoes.criarLlm ?? criarFabricaLlm(process.env),
       registro: opcoes.registro ?? criarRegistroAgente(),
-      limitePrevisaoPorHora: opcoes.limitePrevisaoPorHora ?? lerLimitePrevisao(process.env),
     }),
   );
   app.use(rotasPrevisoes(pool));

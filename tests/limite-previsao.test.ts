@@ -101,6 +101,20 @@ describe('POST /previsao: limite de uso por IP (C20)', () => {
     expect((await request(servidor).post('/previsao').send({})).status).toBe(429);
   });
 
+  test('C20: corpo com JSON malformado também conta, e a chamada seguinte recebe 429 com Retry-After', async () => {
+    const servidor = app(pool, llmContado([]).criarLlm, { limite: 1 });
+    const malformado = () => request(servidor).post('/previsao').set('Content-Type', 'application/json').send('{');
+
+    const primeira = await malformado();
+    expect(primeira.status).toBe(422);
+    expect(primeira.body.erro.codigo).toBe('validacao');
+
+    const segunda = await malformado();
+    expect(segunda.status).toBe(429);
+    expect(segunda.body.erro.codigo).toBe('limite_de_uso');
+    expect(segunda.headers['retry-after']).toMatch(/^\d+$/);
+  });
+
   test('C20: IPs diferentes têm contagens separadas', async () => {
     const servidor = app(pool, llmContado([]).criarLlm, { limite: 1 });
     const de = (ip: string) => request(servidor).post('/previsao').set('X-Forwarded-For', ip).send({});
