@@ -43,3 +43,20 @@ test('C4+C6: gerar previsão e aprovar salva status aprovado no banco', async ()
   );
   expect(rows[0]!.status).toBe('aprovado');
 });
+
+test('C4: com histórico suficiente o LLM é chamado (chamadas > 0) e a previsão fica pendente', async () => {
+  const { produtos } = await criarHistorico(pool, { dias: 7, nomes: ['Pão francês'], quantidadePorDia: 20 });
+  const llm = criarLlmFake([
+    chamadaTool('consultar_historico', { dias_retroativos: 30 }),
+    chamadaTool('salvar_previsao', { itens: itensDePrevisao(produtos, 20), confianca_geral: 'alta' }),
+  ]);
+  const app = appComLlm(pool, () => llm);
+
+  const resposta = await request(app).post('/previsao').send({});
+
+  expect(resposta.status).toBe(200);
+  expect(resposta.body.status).toBe('pendente');
+  expect(llm.chamadas).toBeGreaterThan(0);
+  const { rows } = await pool.query<{ status: string }>('select status from previsoes where id = $1', [resposta.body.previsao_id]);
+  expect(rows[0]!.status).toBe('pendente');
+});
