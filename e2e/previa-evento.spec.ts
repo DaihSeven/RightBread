@@ -214,11 +214,25 @@ test('C3: erro 422 historico_insuficiente exibe aviso com link para aba de venda
   await expect(page.getByRole('button', { name: 'Registre as vendas' })).toBeVisible();
 });
 
-test('C3: entrada parcial com ponto não apaga estado do campo percentual (badInput)', async ({ page }) => {
-  await rotearBase(page);
-  await irParaPrevisao(page);
-  await page.getByLabel('Aumenta').check();
-  await page.getByLabel('Percentual').pressSequentially('10.');
-  // Com o badInput guard, o estado mantém "10" e a prévia continua ativa
-  await expect(page.getByText('Prévia do evento')).toBeVisible();
-});
+// badInput: o navegador não converte o texto em número e o value vem vazio. Conta como percentual inválido.
+// ("." sozinho não serve: o value continua vazio, o navegador não dispara o evento de input.)
+for (const parcial of ['1e', '5-']) {
+  test(`C3: entrada parcial "${parcial}" (badInput) é percentual inválido, desabilita Gerar e não envia nada`, async ({ page }) => {
+    let envios = 0;
+    await page.route('**/previsao', (route) => {
+      if (route.request().method() === 'POST') envios += 1;
+      return route.fallback();
+    });
+    await rotearBase(page);
+    await irParaPrevisao(page);
+    await page.getByLabel('Aumenta').check();
+    await page.getByLabel('Percentual').pressSequentially(parcial);
+
+    await expect(page.getByText('Informe um número inteiro entre 1 e 200.')).toBeVisible();
+    await expect(page.getByText('Prévia do evento')).toBeHidden();
+    const gerar = page.getByRole('button', { name: /Gerar Previsão/ });
+    await expect(gerar).toBeDisabled();
+    await gerar.click({ force: true });
+    expect(envios).toBe(0);
+  });
+}
