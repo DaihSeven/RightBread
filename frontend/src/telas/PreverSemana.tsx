@@ -197,7 +197,7 @@ export function PreverSemana({ irParaVendas }: Props) {
               min="1"
               max={limiteMax}
               value={percentual}
-              onChange={(e) => setPercentual(e.target.value)}
+              onChange={(e) => { if (!e.target.validity.badInput) setPercentual(e.target.value); }}
               inputMode="numeric"
               placeholder={efeito === 'nenhum' ? '—' : `1 a ${limiteMax}`}
               disabled={efeito === 'nenhum'}
