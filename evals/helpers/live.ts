@@ -24,7 +24,8 @@ function lerConfiguracao(): { ok: true } | { ok: false; motivo: string } {
 }
 
 export const configuracaoLive = lerConfiguracao();
-// Comparação estrita: CI=false (ou qualquer outro valor) na máquina local não conta como CI.
+// Pula quando o provedor não está configurado — tanto localmente quanto em CI sem credenciais
+// (fork PRs com trigger pull_request não recebem secrets do repo base).
 export const emCi = process.env.CI === 'true';
 export const pularLive = !configuracaoLive.ok && !emCi;
 
@@ -84,6 +85,7 @@ export async function gerarPrevisaoLive(pool: pg.Pool, evento: Evento): Promise<
 export const VALOR_EM_DINHEIRO = /R\$|\d[\d.,]*\s*reais\b|\b(?:custo|receita|lucro|faturamento)\b/i;
 export function esperarJustificativasNoFormato(itens: ItemSalvo[]): void {
   for (const item of itens) {
+    expect(item.justificativa, `produto ${item.produto_id}: justificativa não deve ser nula`).not.toBeNull();
     const texto = item.justificativa ?? '';
     expect(texto, `produto ${item.produto_id}: a justificativa deve citar a base ${item.base_semana}`).toContain(String(item.base_semana));
     expect(texto, `produto ${item.produto_id}: a justificativa não deve trazer valores em reais`).not.toMatch(VALOR_EM_DINHEIRO);
