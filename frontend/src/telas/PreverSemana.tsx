@@ -104,7 +104,7 @@ export function PreverSemana({ irParaVendas }: Props) {
     if (percentualInvalido) return;
     setGerando(true);
     setErroGeracao('');
-    setPrevisao(null);
+    // O plano anterior fica na tela até a nova geração chegar com sucesso (uma geração com erro não o apaga).
     setErroAprovacao('');
     try {
       const eventoPayload: { descricao?: string; efeito?: string; percentual?: number } = {};
