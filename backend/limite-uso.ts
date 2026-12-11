@@ -17,7 +17,7 @@ export const MENSAGEM_LIMITE_PREVISAO =
 export function lerLimitePrevisao(env: NodeJS.ProcessEnv = process.env): number {
   const valor = env.RATE_LIMIT_PREVISAO_POR_HORA?.trim();
   if (!valor) return LIMITE_PREVISAO_PADRAO;
-  if (!/^[1-9]\d{0,5}$/.test(valor)) {
+  if (!/^[1-9]\d*$/.test(valor) || !Number.isSafeInteger(Number(valor))) {
     console.warn(`RATE_LIMIT_PREVISAO_POR_HORA inválida; usando o padrão ${LIMITE_PREVISAO_PADRAO}.`);
     return LIMITE_PREVISAO_PADRAO;
   }

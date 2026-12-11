@@ -19,6 +19,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 afterAll(async () => {
@@ -117,7 +118,6 @@ describe('POST /previsao: limite de uso por IP (C20)', () => {
 
     expect((await request(servidor).post('/previsao').set('X-Forwarded-For', '203.0.113.10').send({})).status).toBe(422);
     expect((await request(servidor).post('/previsao').set('X-Forwarded-For', '203.0.113.20').send({})).status).toBe(429);
-    vi.restoreAllMocks();
   });
 
   test('C20: o limite vem de RATE_LIMIT_PREVISAO_POR_HORA', async () => {
@@ -145,10 +145,10 @@ describe('Leitura das variáveis do limite (C20)', () => {
     expect(lerLimitePrevisao({})).toBe(10);
     expect(lerLimitePrevisao({ RATE_LIMIT_PREVISAO_POR_HORA: '' })).toBe(10);
     expect(lerLimitePrevisao({ RATE_LIMIT_PREVISAO_POR_HORA: ' 25 ' })).toBe(25);
-    for (const invalido of ['0', '-3', '2.5', 'dez', '1e3']) {
+    expect(lerLimitePrevisao({ RATE_LIMIT_PREVISAO_POR_HORA: '1000000' })).toBe(1000000);
+    for (const invalido of ['0', '-3', '2.5', 'dez', '1e3', '99999999999999999999']) {
       expect(lerLimitePrevisao({ RATE_LIMIT_PREVISAO_POR_HORA: invalido })).toBe(10);
     }
-    vi.restoreAllMocks();
   });
 
   test('C20: TRUST_PROXY fica desligado por padrão e aceita número de proxies', () => {
