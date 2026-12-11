@@ -96,7 +96,7 @@ describe('GET /health', () => {
 });
 
 describe('Pool do banco', () => {
-  test('infra: um banco que aceita o TCP e não responde faz a conexão falhar no prazo, e o /health dá 503', async () => {
+  test('infra: um banco que aceita o TCP e não responde faz a aquisição da conexão falhar no prazo do pool', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     // Servidor que aceita a conexão e nunca responde ao handshake do PostgreSQL.
     const sockets: net.Socket[] = [];
@@ -114,15 +114,13 @@ describe('Pool do banco', () => {
       expect(duracao).toBeGreaterThanOrEqual(TEMPO_LIMITE_CONEXAO_MS - 100);
       expect(duracao).toBeLessThan(TEMPO_LIMITE_CONEXAO_MS + 3_000);
 
-      const resposta = await request(express().use(rotaSaude(travado, TEMPO_LIMITE_CONEXAO_MS + 3_000))).get('/health');
-      expect(resposta.status).toBe(503);
-      expect(travado.totalCount).toBe(0); // nenhuma vaga do pool ficou presa
+      expect(travado.totalCount).toBe(0); // a tentativa que falhou não ficou ocupando vaga do pool
     } finally {
       for (const socket of sockets) socket.destroy();
       await travado.end();
       await new Promise((resolver) => mudo.close(resolver));
     }
-  });
+  }, 30_000);
 
   test('infra: um erro de conexão ociosa vai para o log sem derrubar o processo nem expor a senha', async () => {
     const erro = vi.spyOn(console, 'error').mockImplementation(() => undefined);

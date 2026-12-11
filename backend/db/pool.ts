@@ -2,8 +2,9 @@ import pg from 'pg';
 
 // Prazo para obter uma conexão (abrir uma nova ou esperar vaga no pool). Sem ele, um banco que aceita o TCP
 // e não completa o handshake deixaria a aquisição pendente para sempre, ocupando vagas do pool.
-// É o mesmo prazo do GET /health; o Neon acorda da suspensão em centenas de milissegundos.
-export const TEMPO_LIMITE_CONEXAO_MS = 5_000;
+// 10 s: folga para o Neon acordar da suspensão (centenas de milissegundos) sem derrubar db:migrate, db:seed
+// ou a leitura da previsão já gravada. O GET /health tem prazo próprio, menor, e descarta conexões tardias.
+export const TEMPO_LIMITE_CONEXAO_MS = 10_000;
 
 // Neon exige SSL. O sslmode da URL é removido e o SSL é configurado explicitamente,
 // porque o pg dá prioridade ao que vem na string de conexão.
