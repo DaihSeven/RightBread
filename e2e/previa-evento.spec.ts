@@ -213,3 +213,12 @@ test('C3: erro 422 historico_insuficiente exibe aviso com link para aba de venda
   await expect(page.getByText('Histórico insuficiente para calcular a prévia.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Registre as vendas' })).toBeVisible();
 });
+
+test('C3: entrada parcial com ponto não apaga estado do campo percentual (badInput)', async ({ page }) => {
+  await rotearBase(page);
+  await irParaPrevisao(page);
+  await page.getByLabel('Aumenta').check();
+  await page.getByLabel('Percentual').pressSequentially('10.');
+  // Com o badInput guard, o estado mantém "10" e a prévia continua ativa
+  await expect(page.getByText('Prévia do evento')).toBeVisible();
+});
