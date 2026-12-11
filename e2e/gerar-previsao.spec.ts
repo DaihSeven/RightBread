@@ -182,10 +182,10 @@ test('C4: geração com erro mantém o plano pendente anterior e o botão Aprova
   await expect(page.getByText('Erro ao gerar previsão')).toBeVisible();
   await expect(page.getByRole('table')).toBeVisible();
   await expect(page.getByText('Pendente')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Aprovar Plano/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Aprovar Plano/ })).toBeEnabled();
 });
 
-test('C4: o plano pendente anterior continua na tela enquanto a nova geração está em andamento', async ({ page }) => {
+test('C4: o plano pendente anterior continua na tela, sem poder ser aprovado, enquanto a nova geração está em andamento', async ({ page }) => {
   let chamadas = 0;
   let liberar!: () => void;
   const segura = new Promise<void>((resolve) => {
@@ -194,6 +194,11 @@ test('C4: o plano pendente anterior continua na tela enquanto a nova geração e
   await page.route('**/previsao/base', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BASE_MOCK) }),
   );
+  let aprovacoes = 0;
+  await page.route('**/previsoes/*/aprovar', (route) => {
+    aprovacoes += 1;
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ previsao_id: 1, status: 'aprovado' }) });
+  });
   await page.route('**/previsao', async (route) => {
     if (route.request().method() !== 'POST') return route.continue();
     chamadas += 1;
@@ -208,8 +213,13 @@ test('C4: o plano pendente anterior continua na tela enquanto a nova geração e
   await gerar.click();
   await expect(page.getByRole('button', { name: /Gerando previsão/ })).toBeVisible();
   await expect(page.getByRole('table')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Aprovar Plano/ })).toBeVisible();
+  const aprovar = page.getByRole('button', { name: /Aprovar Plano/ });
+  await expect(aprovar).toBeVisible();
+  await expect(aprovar).toBeDisabled();
+  await aprovar.click({ force: true });
+  expect(aprovacoes).toBe(0);
 
   liberar();
   await expect(page.getByRole('button', { name: /Gerar Previsão/ })).toBeEnabled();
+  await expect(aprovar).toBeEnabled();
 });

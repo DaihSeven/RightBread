@@ -424,7 +424,7 @@ export function PreverSemana({ irParaVendas }: Props) {
             type="button"
             className="primario"
             onClick={aprovarPlano}
-            disabled={aprovando}
+            disabled={aprovando || gerando}
             aria-busy={aprovando}
           >
             {aprovando ? (

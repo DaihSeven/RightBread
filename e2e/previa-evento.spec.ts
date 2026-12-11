@@ -236,3 +236,35 @@ for (const parcial of ['1e', '5-']) {
     expect(envios).toBe(0);
   });
 }
+
+test('C3: depois de uma entrada parcial ("1e"), apagar o campo limpa a mensagem e reabilita o Gerar', async ({ page }) => {
+  await rotearBase(page);
+  await irParaPrevisao(page);
+  await page.getByLabel('Aumenta').check();
+  const campo = page.getByLabel('Percentual');
+  const gerar = page.getByRole('button', { name: /Gerar Previsão/ });
+  await campo.pressSequentially('1e');
+  await expect(page.getByText('Informe um número inteiro entre 1 e 200.')).toBeVisible();
+  await expect(gerar).toBeDisabled();
+
+  await campo.fill('');
+
+  await expect(page.getByText('Informe um número inteiro entre 1 e 200.')).toBeHidden();
+  await expect(gerar).toBeEnabled();
+});
+
+test('C3: depois de uma entrada parcial ("1e"), digitar um número válido limpa a mensagem, mostra a prévia e reabilita o Gerar', async ({ page }) => {
+  await rotearBase(page);
+  await irParaPrevisao(page);
+  await page.getByLabel('Aumenta').check();
+  const campo = page.getByLabel('Percentual');
+  const gerar = page.getByRole('button', { name: /Gerar Previsão/ });
+  await campo.pressSequentially('1e');
+  await expect(gerar).toBeDisabled();
+
+  await campo.fill('15');
+
+  await expect(page.getByText('Informe um número inteiro entre 1 e 200.')).toBeHidden();
+  await expect(page.getByText('Prévia do evento')).toBeVisible();
+  await expect(gerar).toBeEnabled();
+});
