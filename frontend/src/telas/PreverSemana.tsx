@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { api, type BasePrevisao, type Previsao } from '../api';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, ErroDeApi, type BasePrevisao, type Previsao } from '../api';
 import { moeda } from '../formato';
 
 type Efeito = 'nenhum' | 'aumenta' | 'reduz';
@@ -36,11 +36,15 @@ type Props = { irParaVendas: () => void };
 export function PreverSemana({ irParaVendas }: Props) {
   const [base, setBase] = useState<BasePrevisao | null>(null);
   const [erroBase, setErroBase] = useState('');
+  const [codigoErroBase, setCodigoErroBase] = useState<string | undefined>(undefined);
   const [carregandoBase, setCarregandoBase] = useState(true);
 
   const [descricao, setDescricao] = useState('');
   const [efeito, setEfeito] = useState<Efeito>('nenhum');
   const [percentual, setPercentual] = useState('');
+
+  // Generation counter: ignores .then/.catch/.finally from non-latest requests (StrictMode safe).
+  const latestRef = useRef(0);
 
   const [previsao, setPrevisao] = useState<Previsao | null>(null);
   const [erroGeracao, setErroGeracao] = useState('');
@@ -50,13 +54,24 @@ export function PreverSemana({ irParaVendas }: Props) {
   const [aprovando, setAprovando] = useState(false);
 
   const carregarBase = useCallback(() => {
+    const id = ++latestRef.current;
     setCarregandoBase(true);
     setErroBase('');
+    setCodigoErroBase(undefined);
     api
       .buscarBase()
-      .then(setBase)
-      .catch((e: Error) => setErroBase(e.message))
-      .finally(() => setCarregandoBase(false));
+      .then((data) => {
+        if (id === latestRef.current) setBase(data);
+      })
+      .catch((e: Error) => {
+        if (id === latestRef.current) {
+          setErroBase(e.message);
+          setCodigoErroBase(e instanceof ErroDeApi ? e.codigo : undefined);
+        }
+      })
+      .finally(() => {
+        if (id === latestRef.current) setCarregandoBase(false);
+      });
   }, []);
 
   useEffect(() => {
@@ -64,7 +79,7 @@ export function PreverSemana({ irParaVendas }: Props) {
   }, [carregarBase]);
 
   const limiteMax = efeito === 'aumenta' ? 200 : 90;
-  // /^\d+$/ rejects floats ("10.5"), scientific notation ("1e2") and non-digits
+  // /^\d+$/ rejects floats ("1.5"), scientific notation ("1e2") and non-digits ("abc").
   const percentualValido =
     efeito !== 'nenhum' &&
     /^\d+$/.test(percentual) &&
@@ -77,7 +92,8 @@ export function PreverSemana({ irParaVendas }: Props) {
   const sinal = efeito === 'aumenta' ? '+' : MENOS;
 
   const historicoBloqueado =
-    !carregandoBase && !erroBase && base !== null && !base.historico_suficiente;
+    (!carregandoBase && !erroBase && base !== null && !base.historico_suficiente) ||
+    codigoErroBase === 'historico_insuficiente';
 
   function trocarEfeito(novoEfeito: Efeito) {
     setEfeito(novoEfeito);
@@ -113,7 +129,6 @@ export function PreverSemana({ irParaVendas }: Props) {
     setErroAprovacao('');
     try {
       await api.aprovarPrevisao(idAprovado);
-      // functional update: only mark approved if the visible forecast is still the one we approved
       setPrevisao((p) => (p?.previsao_id === idAprovado ? { ...p, status: 'aprovado' } : p));
     } catch (e) {
       setErroAprovacao((e as Error).message);
@@ -198,8 +213,8 @@ export function PreverSemana({ irParaVendas }: Props) {
         </div>
       </div>
 
-      {/* Erro da base — fora do bloco de prévia para aparecer com efeito=nenhum */}
-      {!carregandoBase && erroBase && (
+      {/* Erro da base (rede/servidor) — fora do bloco de prévia para aparecer com efeito=nenhum */}
+      {!carregandoBase && erroBase && codigoErroBase !== 'historico_insuficiente' && (
         <div className="caixa-erro" role="alert">
           <p className="erro-titulo">Erro ao carregar dados</p>
           <p className="erro-msg">{erroBase}</p>
@@ -224,6 +239,15 @@ export function PreverSemana({ irParaVendas }: Props) {
             <p role="status">
               <span className="spinner spinner-verde" aria-hidden="true" /> Calculando…
             </p>
+          )}
+
+          {!carregandoBase && codigoErroBase === 'historico_insuficiente' && (
+            <div className="caixa-info" role="alert">
+              <p>Histórico insuficiente para calcular a prévia.</p>
+              <button type="button" className="link" onClick={irParaVendas}>
+                Registre as vendas
+              </button>
+            </div>
           )}
 
           {!carregandoBase && !erroBase && base && base.itens.length === 0 && (
@@ -262,7 +286,7 @@ export function PreverSemana({ irParaVendas }: Props) {
       )}
 
       {/* Bloco 3 — Gerar */}
-      {historicoBloqueado && base && (
+      {historicoBloqueado && !codigoErroBase && base && (
         <div className="caixa-info" role="status">
           <span aria-hidden="true">ℹ</span>
           <span>
