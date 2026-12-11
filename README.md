@@ -1,1 +1,220 @@
-# RightBread
+# PãoCerto
+
+Previsão semanal de produção para padarias artesanais. O dono registra as vendas do dia, informa um evento da semana (um feriado, uma chuva, uma festa no bairro) e recebe, para cada produto, quanto produzir, quanto isso custa e quanto pode render.
+
+> Projeto acadêmico. Não use dados reais.
+
+**URL:** pendente do deploy (PR 6b)
+
+## O problema
+
+Donos de padarias artesanais pequenas decidem "o que assar amanhã" sem dados: no caderno, na planilha ou de memória. Essa decisão por intuição gera dois prejuízos ao mesmo tempo:
+
+- **sobra**, que vira desperdício e custo;
+- **falta**, que vira venda perdida.
+
+Além disso, o dono gasta tempo todo dia decidindo quanto produzir de cada item.
+
+O PãoCerto usa o histórico de vendas e o evento informado pelo dono para sugerir a produção da próxima semana, em números reais: quantas unidades a mais ou a menos, quanto custa produzir e quanto pode render. Ele não é ERP, não faz controle fiscal nem de estoque físico e não se integra a PDV.
+
+### Evidência da dor
+
+> **A CONFIRMAR: evidência, como foi confirmada e quanto custa.**
+>
+> Deve entrar aqui: o print da conversa com um dono de padaria (com autorização dele), a foto do caderno ou da planilha que ele usa e o custo mensal da dor, calculado com os números dele pela fórmula da seção 1.5 de [`docs/regras-do-produto.md`](docs/regras-do-produto.md):
+>
+> custo mensal = (unidades descartadas por dia × custo unitário × 30) + (minutos por dia ÷ 60 × valor da hora × 30) + vendas perdidas por falta
+
+## O produto
+
+**GIF: pendente do frontend pronto**
+
+O app tem três telas:
+
+| Tela | O que o dono faz |
+| --- | --- |
+| **Catálogo** | Cadastra os produtos com nome, custo unitário e preço de venda. |
+| **Registrar Vendas** | Grava as vendas de um dia, de vários produtos de uma vez. |
+| **Prever Próxima Semana** | Informa o evento, vê a prévia, gera a previsão e aprova o plano. |
+
+O fluxo da previsão:
+
+1. O dono descreve o evento e escolhe o efeito (`aumenta`, `reduz` ou `nenhum`) e, se quiser, um percentual. Enquanto digita, vê a prévia: `+15% ≈ +10 un (base 67)`.
+2. Clica em **Gerar Previsão**. Com vendas registradas em pelo menos 7 dos últimos 30 dias, um agente de IA consulta o histórico e propõe a produção. Com menos, a tela avisa que faltam registros e a IA não é chamada.
+3. A tabela mostra, por produto: base, variação (`+15% (+10 un)`), quantidade sugerida, custo, receita potencial e justificativa, com uma linha de totais e a confiança geral. Os números são calculados pelo código, nunca pelo modelo.
+4. Clica em **Aprovar Plano**, e a previsão passa de pendente para aprovada.
+
+## Arquitetura
+
+Um único serviço Node serve a API e o frontend gerado, na mesma origem: o navegador nunca fala com o provedor de LLM e nunca vê a chave.
+
+```mermaid
+flowchart LR
+  subgraph Navegador
+    UI[Frontend React + Vite]
+  end
+  subgraph Backend["Backend Express: o único lugar com a chave do LLM"]
+    API[Rotas da API<br/>validação com Zod]
+    AG[Agente: loop.ts<br/>até 6 iterações]
+    T1[tool consultar_historico]
+    T2[tool salvar_previsao<br/>validações V1 a V7]
+    R[RouterLlmClient]
+    G[LlmClient principal<br/>Gemini]
+    Q[LlmClient reserva<br/>Groq]
+  end
+  DB[(PostgreSQL no Neon)]
+  GAPI([API do Gemini])
+  QAPI([API do Groq])
+  UI -- "fetch na mesma origem, sem chave" --> API
+  API --> DB
+  API --> AG
+  AG --> R
+  R --> G
+  R -. "se o principal falhar" .-> Q
+  G -- "HTTPS + chave" --> GAPI
+  Q -- "HTTPS + chave" --> QAPI
+  AG --> T1
+  AG --> T2
+  T1 --> DB
+  T2 --> DB
+```
+
+| Camada | Tecnologia |
+| --- | --- |
+| Frontend | React, Vite e TypeScript |
+| Backend | Node, Express, TypeScript e Zod |
+| Banco | PostgreSQL no Neon, driver `pg` |
+| LLM | API compatível com a da OpenAI, com tool calling: Gemini (principal) e Groq (reserva) |
+| Testes | Vitest e supertest (unidade e integração), Playwright (e2e), Vitest em `evals/` |
+| Qualidade | ESLint, `tsc --noEmit`, Husky, commitlint e CI no GitHub Actions |
+
+As decisões de arquitetura estão em [`docs/adr/`](docs/adr/).
+
+## Como o agente trabalha
+
+O agente fica em [`backend/agent/`](backend/agent/). O modelo decide quais tools chamar; o código executa, devolve o resultado e decide quando parar. As regras completas estão nas seções 6 e 7 de [`docs/regras-do-produto.md`](docs/regras-do-produto.md).
+
+- **Duas tools, nenhuma apaga nada.** `consultar_historico` lê as vendas e calcula a base da semana de cada produto. `salvar_previsao` grava a previsão como pendente.
+- **Validações antes de gravar.** Os argumentos de `salvar_previsao` passam por um schema Zod e pelas validações V1 a V7: um item para cada produto vendido, teto de 3 vezes a base, sinal do efeito respeitado e variação total a até 5 pontos do percentual pedido. Se algo falha, o erro volta ao modelo, que corrige. Nada inválido é gravado.
+- **Limite de iterações.** O caminho normal usa 2 iterações; o loop para em 6 e responde com erro controlado, sem gravar.
+- **Principal e reserva.** Se o Gemini falhar (limite de uso, erro de servidor ou 30 s sem resposta), o cliente tenta de novo 3 vezes e depois passa para o Groq.
+- **Defesas contra prompt injection.** O evento e todo resultado de tool entram no prompt dentro de `<dados>`, e o prompt de sistema diz que isso é dado, nunca instrução. A descrição do evento tem no máximo 200 caracteres, e as validações barram valores absurdos mesmo que o modelo obedeça a um texto malicioso.
+- **Log.** Cada tool call vira uma linha JSON em `logs/agent.log` (fora do git) e no stdout. Ao fim de cada execução, uma linha-resumo registra iterações, tokens, custo estimado, latência e o provedor usado.
+
+## Como rodar do zero
+
+Todos os comandos abaixo foram executados num clone limpo, em 11/12/2026.
+
+### Pré-requisitos
+
+- Node 22 ou mais novo e npm.
+- Um banco PostgreSQL para desenvolvimento e outro, separado, para testes. No Neon, dois branches (por exemplo, `dev` e `test`).
+- Uma chave do Google AI Studio (Gemini). A chave do Groq é opcional (reserva).
+
+### Passo a passo
+
+```bash
+git clone https://github.com/DaihSeven/RightBread.git
+cd RightBread
+npm ci
+cp .env.example .env
+```
+
+`npm ci` instala as versões exatas do `package-lock.json` sem alterá-lo.
+
+Preencha o `.env`. Nunca versione esse arquivo. As variáveis são:
+
+| Variável | Para quê |
+| --- | --- |
+| `DATABASE_URL` | Banco de desenvolvimento |
+| `TEST_DATABASE_URL` | Banco de testes (precisa ser diferente do de desenvolvimento) |
+| `LLM_BASE_URL` | URL do provedor principal (já vem preenchida com a do Gemini) |
+| `GEMINI_API_KEY` | Chave do Gemini |
+| `LLM_FALLBACK_BASE_URL`, `GROQ_API_KEY` | Provedor reserva (opcional) |
+| `LLM_MODEL`, `LLM_API_KEY`, `LLM_FALLBACK_MODEL`, `LLM_FALLBACK_API_KEY` | Sobrescritas opcionais do modelo e da chave |
+| `LLM_PROVIDER` | `fake` só em testes; vazio usa o provedor real |
+| `LLM_PRICE_IN_PER_1M`, `LLM_PRICE_OUT_PER_1M` | Preço por milhão de tokens, para o custo no log (padrão 0) |
+| `PORT` | Porta do servidor (padrão 3000) |
+| `RATE_LIMIT_PREVISAO_POR_HORA` | Limite de previsões por hora por IP (padrão 10) |
+| `TRUST_PROXY` | Proxies confiáveis à frente do servidor (no Render, `1`) |
+| `SESSION_SECRET`, `SESSION_DIAS`, `RATE_LIMIT_AUTH_POR_15MIN`, `DEMO_SENHA` | Login (ainda não implementado) |
+
+No Codespaces, em vez do `.env`, os valores ficam em **Codespaces secrets** (Settings → Codespaces → Secrets) e aparecem como variáveis de ambiente.
+
+Crie as tabelas, coloque os produtos de exemplo e suba o app:
+
+```bash
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+- `db:migrate` pode rodar quantas vezes quiser: só aplica o que falta.
+- `db:seed` só insere produtos se a tabela estiver vazia.
+- `npm run dev` sobe o backend na porta 3000 e o frontend em <http://localhost:5173>. O frontend repassa as chamadas da API ao backend.
+
+### Testes
+
+Os testes usam só o banco de `TEST_DATABASE_URL` e se recusam a rodar se ele for igual ao de `DATABASE_URL`. Eles apagam os dados desse banco.
+
+O `npm test` não lê o arquivo `.env`. No Codespaces, onde as variáveis vêm dos secrets, basta:
+
+```bash
+npm test
+npm run test:e2e
+npm run evals
+```
+
+Na máquina própria, com o `.env`, passe o arquivo ao Node:
+
+```bash
+node --env-file=.env node_modules/vitest/vitest.mjs run --config vitest.config.ts
+npx playwright install chromium
+node --env-file=.env node_modules/@playwright/test/cli.js test
+node --env-file=.env node_modules/vitest/vitest.mjs run --config vitest.evals.config.ts
+```
+
+- Os testes de unidade e integração (`tests/`) e os e2e (`e2e/`) usam um LLM falso: não gastam cota nem precisam de chave.
+- `npx playwright install chromium` baixa o navegador dos e2e, uma vez só.
+- As evals (`evals/`) incluem duas que chamam o provedor real. Sem a chave do LLM, essas duas são puladas na máquina local e reprovam no CI.
+- Com o banco de testes num servidor remoto (como o Neon), a suíte leva cerca de 13 minutos. O teste `infra: o resultado de uma tool é truncado em 500 caracteres no log` insere 168 linhas e pode passar do limite de 30 s. No CI, com o banco local, ele passa.
+
+### Produção
+
+```bash
+npm ci --include=dev
+npm run build
+npm start
+```
+
+`npm run build` gera o frontend em `frontend/dist`, e `npm start` sobe um único servidor que serve a API e o frontend. A plataforma de deploy usa `GET /health` para saber se o servidor e o banco estão de pé.
+
+## Custo por mês
+
+Consulta feita nas páginas oficiais em 11/12/2026.
+
+| Serviço | Plano | Custo | Limites do plano |
+| --- | --- | --- | --- |
+| Gemini (Google AI Studio) | Gratuito | R$ 0 | Limites por minuto e por dia: **verificar** no Google AI Studio ([rate limits](https://aistudio.google.com/docs/rate-limits)); a página não traz a tabela por modelo. No plano gratuito, o conteúdo enviado pode ser usado para melhorar os produtos do Google ([preços](https://aistudio.google.com/docs/pricing)). |
+| Groq (reserva) | Gratuito | R$ 0 | **verificar** ([rate limits](https://console.groq.com/docs/rate-limits)): a página não deixa claro quais números são do plano gratuito. |
+| Neon (banco) | Free | R$ 0 | 1 GB por projeto e 100 CU-horas por projeto por mês; o banco suspende após 5 minutos sem uso e volta em centenas de milissegundos ([planos](https://neon.com/docs/introduction/plans), [preços](https://neon.com/pricing)). |
+| Render (hospedagem) | Free | R$ 0 | 750 horas de instância por mês; o serviço dorme após 15 minutos sem tráfego e leva cerca de 1 minuto para acordar ([free](https://render.com/docs/free), [preços](https://render.com/pricing)). |
+
+Com o modelo gratuito, o custo por execução do agente é R$ 0: as linhas-resumo de `logs/agent.log` registram os tokens e calculam o custo com `LLM_PRICE_IN_PER_1M` e `LLM_PRICE_OUT_PER_1M`, que ficam em 0.
+
+## Limitações conhecidas
+
+- **Heurística, não modelo treinado.** A previsão é uma heurística assistida por LLM sobre o histórico de vendas, não um modelo estatístico treinado.
+- **Cota gratuita compartilhada.** O modelo gratuito tem limite de uso, dividido entre todos os usuários. Por isso o `POST /previsao` aceita 10 pedidos por hora por IP.
+- **Limite em memória.** A contagem do limite fica na memória do servidor: vale para uma instância só e zera quando o processo reinicia.
+- **Previsão pendente a mais.** Se o servidor responder 503 depois de já ter salvado a previsão, ela fica gravada como pendente e uma nova tentativa cria outra. Não há chave de idempotência.
+- **Primeira requisição lenta.** No plano gratuito, o Render dorme após 15 minutos sem uso e o Neon após 5. A primeira requisição depois disso pode levar cerca de 1 minuto.
+- **Sem login.** A versão atual não tem login: qualquer pessoa com a URL usa os mesmos dados. O login por e-mail e senha é o próximo passo e já está descrito em [`docs/regras-do-produto.md`](docs/regras-do-produto.md).
+
+## Autoria
+
+| Pessoa | GitHub |
+| --- | --- |
+| Daiane | [DaihSeven](https://github.com/DaihSeven) |
+| A PREENCHER | A PREENCHER |
+| A PREENCHER | A PREENCHER |
