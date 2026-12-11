@@ -7,11 +7,18 @@ export function criarPool(url: string): pg.Pool {
   const usaSsl = conexao.searchParams.get('sslmode') === 'require';
   conexao.searchParams.delete('sslmode');
   conexao.searchParams.delete('channel_binding');
-  return new pg.Pool({
+  const pool = new pg.Pool({
     connectionString: conexao.toString(),
     ssl: usaSsl ? { rejectUnauthorized: true } : undefined,
     max: 10,
   });
+  // O Neon derruba conexões ociosas. Sem este listener, o 'error' do pool derrubaria o processo.
+  // O pool descarta a conexão caída e abre outra na próxima consulta. Só a mensagem vai para o log,
+  // nunca a string de conexão.
+  pool.on('error', (erro) => {
+    console.error('conexão ociosa do banco caiu:', erro.message);
+  });
+  return pool;
 }
 
 export function lerDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
