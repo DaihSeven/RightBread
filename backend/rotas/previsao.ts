@@ -6,6 +6,7 @@ import type { RegistroAgente } from '../agent/log';
 import { executarAgente, MENSAGEM_ERRO_INFRA, MENSAGEM_PROVEDOR_INDISPONIVEL } from '../agent/loop';
 import { hojeSaoPaulo, semanaAlvo } from '../datas';
 import { ErroApi } from '../erros';
+import { limitePrevisao } from '../limite-uso';
 import { calcularNumerosReais } from '../numeros-reais';
 import { corpoPrevisaoSchema, validar } from '../validacao';
 
@@ -13,6 +14,7 @@ type Dependencias = {
   agora: () => Date;
   criarLlm: () => LlmClient;
   registro: RegistroAgente;
+  limitePrevisaoPorHora: number;
 };
 
 // Preço por milhão de tokens (seção 7.6); sem a variável vale 0, o caso de um modelo gratuito.
@@ -97,8 +99,8 @@ export function rotasPrevisao(pool: pg.Pool, deps: Dependencias): Router {
     });
   });
 
-  // O rate limit (seção 7.4) fica para um PR seguinte.
-  rotas.post('/previsao', async (req, res) => {
+  // Rate limit (seção 7.4, C20): roda antes da validação, da consulta de histórico e do LLM.
+  rotas.post('/previsao', limitePrevisao(deps.limitePrevisaoPorHora), async (req, res) => {
     // RN5: o evento é validado antes de qualquer outra coisa.
     const { evento } = validar(corpoPrevisaoSchema, req.body ?? {});
 
