@@ -1,5 +1,10 @@
 import pg from 'pg';
 
+// Prazo para obter uma conexão (abrir uma nova ou esperar vaga no pool). Sem ele, um banco que aceita o TCP
+// e não completa o handshake deixaria a aquisição pendente para sempre, ocupando vagas do pool.
+// É o mesmo prazo do GET /health; o Neon acorda da suspensão em centenas de milissegundos.
+export const TEMPO_LIMITE_CONEXAO_MS = 5_000;
+
 // Neon exige SSL. O sslmode da URL é removido e o SSL é configurado explicitamente,
 // porque o pg dá prioridade ao que vem na string de conexão.
 export function criarPool(url: string): pg.Pool {
@@ -11,6 +16,7 @@ export function criarPool(url: string): pg.Pool {
     connectionString: conexao.toString(),
     ssl: usaSsl ? { rejectUnauthorized: true } : undefined,
     max: 10,
+    connectionTimeoutMillis: TEMPO_LIMITE_CONEXAO_MS,
   });
   // O Neon derruba conexões ociosas. Sem este listener, o 'error' do pool derrubaria o processo.
   // O pool descarta a conexão caída e abre outra na próxima consulta. Só a mensagem vai para o log,

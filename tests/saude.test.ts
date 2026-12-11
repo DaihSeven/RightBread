@@ -1,8 +1,10 @@
 import express from 'express';
+import net from 'node:net';
 import request from 'supertest';
 import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { criarApp } from '../backend/app';
+import { criarPool, TEMPO_LIMITE_CONEXAO_MS } from '../backend/db/pool';
 import { rotaSaude } from '../backend/rotas/saude';
 import { lerUrlDeTeste, poolComFalha, poolDeTeste } from './helpers/banco';
 
@@ -94,6 +96,34 @@ describe('GET /health', () => {
 });
 
 describe('Pool do banco', () => {
+  test('infra: um banco que aceita o TCP e não responde faz a conexão falhar no prazo, e o /health dá 503', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    // Servidor que aceita a conexão e nunca responde ao handshake do PostgreSQL.
+    const sockets: net.Socket[] = [];
+    const mudo = net.createServer((socket) => void sockets.push(socket));
+    await new Promise<void>((resolver) => mudo.listen(0, '127.0.0.1', resolver));
+    const url = new URL(lerUrlDeTeste());
+    url.hostname = '127.0.0.1';
+    url.port = String((mudo.address() as net.AddressInfo).port);
+    const travado = criarPool(url.toString());
+
+    try {
+      const inicio = Date.now();
+      await expect(travado.connect()).rejects.toThrow();
+      const duracao = Date.now() - inicio;
+      expect(duracao).toBeGreaterThanOrEqual(TEMPO_LIMITE_CONEXAO_MS - 100);
+      expect(duracao).toBeLessThan(TEMPO_LIMITE_CONEXAO_MS + 3_000);
+
+      const resposta = await request(express().use(rotaSaude(travado, TEMPO_LIMITE_CONEXAO_MS + 3_000))).get('/health');
+      expect(resposta.status).toBe(503);
+      expect(travado.totalCount).toBe(0); // nenhuma vaga do pool ficou presa
+    } finally {
+      for (const socket of sockets) socket.destroy();
+      await travado.end();
+      await new Promise((resolver) => mudo.close(resolver));
+    }
+  });
+
   test('infra: um erro de conexão ociosa vai para o log sem derrubar o processo nem expor a senha', async () => {
     const erro = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const outro = poolDeTeste();
