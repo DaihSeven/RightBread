@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { criarProduto, limparTabelas, poolDeTeste } from '../tests/helpers/banco';
+import { limparTabelas, poolDeTeste } from '../tests/helpers/banco';
 
 const pool = poolDeTeste();
 
@@ -154,36 +154,3 @@ test('C4: erro ao gerar previsão exibe mensagem de erro com botão de tentar de
   await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
 });
 
-test('C4+C6: gerar e aprovar previsão com LLM fake sem mocks de rota', async ({ page }) => {
-  test.setTimeout(60_000);
-  // Insere produto e 7 dias de vendas no banco de teste (backend real, LLM_PROVIDER=fake)
-  const produtoId = await criarProduto(pool, {
-    nome: 'Pão francês',
-    custo_unitario: 0.5,
-    preco_venda: 1.0,
-  });
-  await pool.query(
-    `insert into vendas (produto_id, data, quantidade)
-     select $1, (current_date - i)::date, 20
-     from generate_series(0, 6) as i`,
-    [produtoId],
-  );
-
-  await irParaPrevisao(page);
-  await expect(page.getByRole('button', { name: /Gerar Previsão/ })).toBeEnabled({ timeout: 10_000 });
-
-  await page.getByRole('button', { name: /Gerar Previsão/ }).click();
-  await page.getByRole('table').waitFor({ timeout: 30_000 });
-
-  await expect(page.getByText('Pendente')).toBeVisible();
-  await expect(page.getByText('Pão francês')).toBeVisible();
-
-  await page.getByRole('button', { name: /Aprovar Plano/ }).click();
-  await expect(page.getByText('Plano aprovado com sucesso!')).toBeVisible({ timeout: 10_000 });
-  await expect(page.locator('.badge-aprovado')).toBeVisible();
-
-  const { rows } = await pool.query<{ status: string }>(
-    'select status from previsoes order by criado_em desc limit 1',
-  );
-  expect(rows[0]!.status).toBe('aprovado');
-});

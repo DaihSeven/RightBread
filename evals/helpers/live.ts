@@ -27,7 +27,7 @@ export const configuracaoLive = lerConfiguracao();
 // Pula quando o provedor não está configurado — tanto localmente quanto em CI sem credenciais
 // (fork PRs com trigger pull_request não recebem secrets do repo base).
 export const emCi = process.env.CI === 'true';
-export const pularLive = !configuracaoLive.ok;
+export const pularLive = !configuracaoLive.ok && !emCi;
 
 export function exigirConfiguracao(): void {
   if (!configuracaoLive.ok) {
