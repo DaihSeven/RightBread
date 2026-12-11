@@ -214,10 +214,9 @@ test('C3: erro 422 historico_insuficiente exibe aviso com link para aba de venda
   await expect(page.getByRole('button', { name: 'Registre as vendas' })).toBeVisible();
 });
 
-// badInput: o navegador não converte o texto em número e o value vem vazio. Conta como percentual inválido.
-// ("." sozinho não serve: o value continua vazio, o navegador não dispara o evento de input.)
+// O campo é de texto: o que o padeiro digitou fica visível e é validado como está (/^\d+$/).
 for (const parcial of ['1e', '5-']) {
-  test(`C3: entrada parcial "${parcial}" (badInput) é percentual inválido, desabilita Gerar e não envia nada`, async ({ page }) => {
+  test(`C3: entrada parcial "${parcial}" é percentual inválido, continua visível no campo, desabilita Gerar e não envia nada`, async ({ page }) => {
     let envios = 0;
     await page.route('**/previsao', (route) => {
       if (route.request().method() === 'POST') envios += 1;
@@ -228,6 +227,7 @@ for (const parcial of ['1e', '5-']) {
     await page.getByLabel('Aumenta').check();
     await page.getByLabel('Percentual').pressSequentially(parcial);
 
+    await expect(page.getByLabel('Percentual')).toHaveValue(parcial);
     await expect(page.getByText('Informe um número inteiro entre 1 e 200.')).toBeVisible();
     await expect(page.getByText('Prévia do evento')).toBeHidden();
     const gerar = page.getByRole('button', { name: /Gerar Previsão/ });
@@ -244,6 +244,7 @@ test('C3: depois de uma entrada parcial ("1e"), apagar o campo limpa a mensagem 
   const campo = page.getByLabel('Percentual');
   const gerar = page.getByRole('button', { name: /Gerar Previsão/ });
   await campo.pressSequentially('1e');
+  await expect(campo).toHaveValue('1e');
   await expect(page.getByText('Informe um número inteiro entre 1 e 200.')).toBeVisible();
   await expect(gerar).toBeDisabled();
 
@@ -260,6 +261,7 @@ test('C3: depois de uma entrada parcial ("1e"), digitar um número válido limpa
   const campo = page.getByLabel('Percentual');
   const gerar = page.getByRole('button', { name: /Gerar Previsão/ });
   await campo.pressSequentially('1e');
+  await expect(campo).toHaveValue('1e');
   await expect(gerar).toBeDisabled();
 
   await campo.fill('15');

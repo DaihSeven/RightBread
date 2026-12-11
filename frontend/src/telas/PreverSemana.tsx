@@ -42,8 +42,6 @@ export function PreverSemana({ irParaVendas }: Props) {
   const [descricao, setDescricao] = useState('');
   const [efeito, setEfeito] = useState<Efeito>('nenhum');
   const [percentual, setPercentual] = useState('');
-  // badInput: o campo mostra texto que o navegador não converte em número (ex.: "1e"); o value vem vazio.
-  const [entradaIncompleta, setEntradaIncompleta] = useState(false);
 
   // Generation counter: ignores .then/.catch/.finally from non-latest requests (StrictMode safe).
   const latestRef = useRef(0);
@@ -81,15 +79,13 @@ export function PreverSemana({ irParaVendas }: Props) {
   }, [carregarBase]);
 
   const limiteMax = efeito === 'aumenta' ? 200 : 90;
-  // /^\d+$/ rejects floats ("1.5"), scientific notation ("1e2") and non-digits ("abc").
+  // /^\d+$/ on the raw typed text rejects floats ("1.5"), scientific notation ("1e2") and non-digits ("abc").
   const percentualValido =
     efeito !== 'nenhum' &&
-    !entradaIncompleta &&
     /^\d+$/.test(percentual) &&
     Number(percentual) >= 1 &&
     Number(percentual) <= limiteMax;
-  const percentualInvalido =
-    efeito !== 'nenhum' && (entradaIncompleta || percentual !== '') && !percentualValido;
+  const percentualInvalido = efeito !== 'nenhum' && percentual !== '' && !percentualValido;
   const pct = Number(percentual);
 
   const previewAtiva = percentualValido;
@@ -102,7 +98,6 @@ export function PreverSemana({ irParaVendas }: Props) {
   function trocarEfeito(novoEfeito: Efeito) {
     setEfeito(novoEfeito);
     setPercentual('');
-    setEntradaIncompleta(false);
   }
 
   async function gerarPrevisao() {
@@ -198,17 +193,10 @@ export function PreverSemana({ irParaVendas }: Props) {
           <div className="campo-sufixo">
             <input
               id="percentual"
-              type="number"
-              min="1"
-              max={limiteMax}
-              value={percentual}
-              onChange={(e) => {
-                const incompleta = e.target.validity.badInput;
-                setEntradaIncompleta(incompleta);
-                // Com badInput o value vem vazio: o estado de texto não muda, mas a entrada conta como inválida.
-                if (!incompleta) setPercentual(e.target.value);
-              }}
+              type="text"
               inputMode="numeric"
+              value={percentual}
+              onChange={(e) => setPercentual(e.target.value)}
               placeholder={efeito === 'nenhum' ? '—' : `1 a ${limiteMax}`}
               disabled={efeito === 'nenhum'}
               aria-disabled={efeito === 'nenhum'}

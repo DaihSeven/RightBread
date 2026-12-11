@@ -108,3 +108,31 @@ test('C6: erro ao aprovar exibe mensagem de erro com botão de tentar de novo', 
   await expect(page.getByText('Não foi possível conectar ao servidor')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
 });
+
+test('C6: com a aprovação em andamento o Gerar fica desabilitado e nenhum POST /previsao é enviado', async ({ page }) => {
+  await gerarEExibir(page);
+  let geracoes = 0;
+  await page.route('**/previsao', (route) => {
+    if (route.request().method() === 'POST') geracoes += 1;
+    return route.fallback();
+  });
+  let liberar!: () => void;
+  const segura = new Promise<void>((resolve) => {
+    liberar = resolve;
+  });
+  await page.route('**/previsoes/42/aprovar', async (route) => {
+    await segura;
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(APROVACAO_RESPOSTA) });
+  });
+
+  await page.getByRole('button', { name: /Aprovar Plano/ }).click();
+  await expect(page.getByRole('button', { name: /Aprovando/ })).toBeVisible();
+  const gerar = page.getByRole('button', { name: /Gerar Previsão/ });
+  await expect(gerar).toBeDisabled();
+  await gerar.click({ force: true });
+  expect(geracoes).toBe(0);
+
+  liberar();
+  await expect(page.getByText('Plano aprovado com sucesso!')).toBeVisible();
+  await expect(gerar).toBeEnabled();
+});
