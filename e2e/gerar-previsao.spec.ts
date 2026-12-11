@@ -154,3 +154,62 @@ test('C4: erro ao gerar previsão exibe mensagem de erro com botão de tentar de
   await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
 });
 
+
+test('C4: geração com erro mantém o plano pendente anterior e o botão Aprovar na tela', async ({ page }) => {
+  let chamadas = 0;
+  await page.route('**/previsao/base', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BASE_MOCK) }),
+  );
+  await page.route('**/previsao', (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    chamadas += 1;
+    if (chamadas === 1) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(PREVISAO_PENDENTE) });
+    }
+    return route.fulfill({
+      status: 503,
+      contentType: 'application/json',
+      body: JSON.stringify({ erro: { codigo: 'servico_indisponivel', mensagem: 'O serviço de previsão está indisponível.' } }),
+    });
+  });
+  await irParaPrevisao(page);
+  const gerar = page.getByRole('button', { name: /Gerar Previsão/ });
+  await gerar.click();
+  await page.getByRole('table').waitFor();
+
+  await gerar.click();
+
+  await expect(page.getByText('Erro ao gerar previsão')).toBeVisible();
+  await expect(page.getByRole('table')).toBeVisible();
+  await expect(page.getByText('Pendente')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Aprovar Plano/ })).toBeVisible();
+});
+
+test('C4: o plano pendente anterior continua na tela enquanto a nova geração está em andamento', async ({ page }) => {
+  let chamadas = 0;
+  let liberar!: () => void;
+  const segura = new Promise<void>((resolve) => {
+    liberar = resolve;
+  });
+  await page.route('**/previsao/base', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BASE_MOCK) }),
+  );
+  await page.route('**/previsao', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    chamadas += 1;
+    if (chamadas === 2) await segura;
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(PREVISAO_PENDENTE) });
+  });
+  await irParaPrevisao(page);
+  const gerar = page.getByRole('button', { name: /Gerar Previsão/ });
+  await gerar.click();
+  await page.getByRole('table').waitFor();
+
+  await gerar.click();
+  await expect(page.getByRole('button', { name: /Gerando previsão/ })).toBeVisible();
+  await expect(page.getByRole('table')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Aprovar Plano/ })).toBeVisible();
+
+  liberar();
+  await expect(page.getByRole('button', { name: /Gerar Previsão/ })).toBeEnabled();
+});
