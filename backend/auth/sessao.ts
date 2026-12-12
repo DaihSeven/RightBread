@@ -74,7 +74,8 @@ export function verificarToken(token: string, env: NodeJS.ProcessEnv = process.e
     return null;
   }
   if (typeof payload.usuarioId !== 'number' || typeof payload.exp !== 'number') return null;
-  if (payload.exp < Math.floor(Date.now() / 1000)) return null;
+  // Expira no próprio segundo exp (agora >= exp), não um segundo depois.
+  if (Math.floor(Date.now() / 1000) >= payload.exp) return null;
   return { usuarioId: payload.usuarioId };
 }
 

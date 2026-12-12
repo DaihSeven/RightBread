@@ -30,6 +30,23 @@ describe('módulo de sessão (JWT HS256, node:crypto)', () => {
     }
   });
 
+  test('C16: expira no segundo exato do exp (agora >= exp) e ainda vale um segundo antes', () => {
+    vi.useFakeTimers();
+    try {
+      const inicio = Date.UTC(2026, 0, 1, 12, 0, 0);
+      vi.setSystemTime(inicio);
+      const token = criarToken(7, env({ SESSION_DIAS: '1' }));
+      const exp = inicio + 24 * 60 * 60 * 1000;
+
+      vi.setSystemTime(exp - 1000);
+      expect(verificarToken(token, env({ SESSION_DIAS: '1' }))).toEqual({ usuarioId: 7 });
+      vi.setSystemTime(exp);
+      expect(verificarToken(token, env({ SESSION_DIAS: '1' }))).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test('C16: token malformado (sem 3 partes, texto solto ou vazio) não verifica e não lança', () => {
     expect(verificarToken('qualquer.coisa', env())).toBeNull();
     expect(verificarToken('qualquer', env())).toBeNull();

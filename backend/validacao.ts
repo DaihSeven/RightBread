@@ -131,6 +131,17 @@ export const credenciaisSchema = z.object(
   { error: 'O corpo deve ser um objeto JSON com email e senha.' },
 );
 
+// Login (RN13): e-mail e senha precisam existir e ser texto (senão 422). E-mail malformado ou senha curta/longa NÃO
+// dão 422: seguem para a conferência e respondem 401 credenciais_invalidas, como qualquer outra credencial errada,
+// para a resposta não revelar o formato aceito nem se o e-mail existe.
+export const loginSchema = z.object(
+  {
+    email: z.string({ error: 'O e-mail deve ser um texto.' }).trim().toLowerCase(),
+    senha: z.string({ error: 'A senha deve ser um texto.' }),
+  },
+  { error: 'O corpo deve ser um objeto JSON com email e senha.' },
+);
+
 export type Credenciais = z.infer<typeof credenciaisSchema>;
 
 // Id da previsão na rota (texto da URL): inteiro positivo que cabe na coluna `serial` (int4).

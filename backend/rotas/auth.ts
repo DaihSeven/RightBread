@@ -4,7 +4,7 @@ import { exigirLogin } from '../auth/middleware';
 import { compararSenha, gerarHash, hashFalso } from '../auth/senha';
 import { encerrarSessao, iniciarSessao } from '../auth/sessao';
 import { ErroApi } from '../erros';
-import { credenciaisSchema, validar } from '../validacao';
+import { credenciaisSchema, loginSchema, validar } from '../validacao';
 
 type LinhaUsuario = { id: number; email: string; senha_hash: string };
 
@@ -34,7 +34,7 @@ export function rotasAuth(pool: pg.Pool): Router {
   });
 
   rotas.post('/auth/login', async (req, res) => {
-    const { email, senha } = validar(credenciaisSchema, req.body);
+    const { email, senha } = validar(loginSchema, req.body);
     const { rows } = await pool.query<LinhaUsuario>(
       'select id, email, senha_hash from usuarios where lower(email) = $1',
       [email],

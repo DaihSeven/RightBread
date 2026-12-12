@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import request from 'supertest';
-import { afterAll, beforeEach, describe, expect, test } from 'vitest';
+import { afterAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { criarApp } from '../backend/app';
 import { compararSenha } from '../backend/auth/senha';
 import { criarPool } from '../backend/db/pool';
@@ -75,7 +76,7 @@ describe('infra: migration 003_usuarios', () => {
 // da sessão na conexão do servidor depois que o cliente sai. Por isso o pool tem UMA conexão que nunca expira,
 // o search_path é definido nela e SEMPRE devolvido a "public" antes de encerrar; senão o schema apagado ficaria
 // no caminho de busca de qualquer teste seguinte e quebraria o banco de teste inteiro.
-const PASTA_MIGRACOES = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'backend', 'db', 'migrations');
+const PASTA_MIGRACOES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'backend', 'db', 'migrations');
 
 // Aplica as migrações com nome em [de, ate] (ambos opcionais), em ordem.
 async function aplicarMigracoes(pool: pg.Pool, faixa: { de?: string; ate?: string } = {}): Promise<void> {
@@ -169,7 +170,7 @@ describe('infra: migration 003_usuarios reserva a conta demo', () => {
     }
   });
 
-  test('infra: o seed com DEMO_SENHA troca o hash da conta demo pelo hash real, sem criar outra conta', async () => {
+  test('infra: o seed com DEMO_SENHA válida troca o hash da conta demo, mantendo o id', async () => {
     const banco = await criarBancoNovo();
     try {
       await aplicarMigracoes(banco.pool);
@@ -187,17 +188,63 @@ describe('infra: migration 003_usuarios reserva a conta demo', () => {
     }
   });
 
-  test('infra: o seed sem DEMO_SENHA (ausente ou em branco) não altera nada', async () => {
+  test('infra: o seed grava a senha com espaços nas pontas como veio, e ela permite login', async () => {
     const banco = await criarBancoNovo();
+    try {
+      await aplicarMigracoes(banco.pool);
+      const senha = '  senha com espacos 123  ';
+      await garantirContaDemo(banco.pool, { DEMO_SENHA: senha });
+
+      const demo = (await usuarioDemo(banco.pool))[0]!;
+      expect(await compararSenha(senha, demo.senha_hash)).toBe(true);
+      expect(await compararSenha(senha.trim(), demo.senha_hash)).toBe(false);
+
+      const login = await request(criarApp(banco.pool)).post('/auth/login').send({ email: DEMO_EMAIL, senha });
+      expect(login.status).toBe(200);
+    } finally {
+      await banco.encerrar();
+    }
+  });
+
+  test('infra: o seed com DEMO_SENHA fora de 8 a 128 caracteres não lança, não altera o hash e avisa sem citar o valor', async () => {
+    const banco = await criarBancoNovo();
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      await aplicarMigracoes(banco.pool);
+      const antes = await usuarioDemo(banco.pool);
+
+      for (const senha of ['1234567', 'x'.repeat(129)]) {
+        await expect(garantirContaDemo(banco.pool, { DEMO_SENHA: senha })).resolves.toBeUndefined();
+      }
+
+      expect(await usuarioDemo(banco.pool)).toEqual(antes);
+      expect(aviso).toHaveBeenCalledTimes(2);
+      for (const [mensagem] of aviso.mock.calls) {
+        expect(String(mensagem)).toMatch(/DEMO_SENHA/);
+        expect(String(mensagem)).not.toContain('1234567');
+        expect(String(mensagem)).not.toContain('xxxxxxxx');
+      }
+    } finally {
+      aviso.mockRestore();
+      await banco.encerrar();
+    }
+  });
+
+  test('infra: o seed com DEMO_SENHA ausente, vazia ou só de espaços não altera nada', async () => {
+    const banco = await criarBancoNovo();
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     try {
       await aplicarMigracoes(banco.pool);
       const antes = await usuarioDemo(banco.pool);
 
       await garantirContaDemo(banco.pool, {});
+      await garantirContaDemo(banco.pool, { DEMO_SENHA: '' });
       await garantirContaDemo(banco.pool, { DEMO_SENHA: '   ' });
 
       expect(await usuarioDemo(banco.pool)).toEqual(antes);
+      expect(aviso).not.toHaveBeenCalled();
     } finally {
+      aviso.mockRestore();
       await banco.encerrar();
     }
   });

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type pg from 'pg';
-import { gerarHash } from '../auth/senha';
+import { gerarHash, SENHA_MAX, SENHA_MIN } from '../auth/senha';
 import { hojeSaoPaulo, somarDias } from '../datas';
 import { criarPool, lerDatabaseUrl } from './pool';
 
@@ -38,8 +38,15 @@ function ehFimDeSemana(data: string): boolean {
 // definida, não mexe na conta (nunca há senha padrão no código). Independente do catálogo estar vazio ou não:
 // roda toda vez que o seed roda, inclusive na inicialização do deploy (seção 7.5).
 export async function garantirContaDemo(pool: pg.Pool, env: NodeJS.ProcessEnv = process.env): Promise<void> {
-  const senha = env.DEMO_SENHA?.trim();
-  if (!senha) return;
+  const senha = env.DEMO_SENHA;
+  // O trim só detecta valor vazio ou só espaços; a senha gravada é o valor original, como veio.
+  if (!senha || !senha.trim()) return;
+  // Inválida: não lança (o deploy roda "db:migrate && db:seed && npm start" e um erro impediria o start); avisa
+  // citando só o NOME da variável e o motivo, nunca o valor, e preserva o hash existente.
+  if (senha.length < SENHA_MIN || senha.length > SENHA_MAX) {
+    console.warn(`db:seed: DEMO_SENHA ignorada, precisa ter de ${SENHA_MIN} a ${SENHA_MAX} caracteres; a conta demo não foi alterada.`);
+    return;
+  }
   const hash = await gerarHash(senha);
   await pool.query(
     `insert into usuarios (email, senha_hash) values ($1, $2)

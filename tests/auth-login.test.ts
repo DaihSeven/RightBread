@@ -44,6 +44,34 @@ describe('POST /auth/login', () => {
     expect(inexistente.body).toEqual(senhaErrada.body);
   });
 
+  test('C15: senha de 7 caracteres e e-mail malformado respondem 401 com a mesma mensagem da senha errada', async () => {
+    const referencia = await request(app).post('/auth/login').send({ email: 'ana@exemplo.com', senha: 'senha-errada-123' });
+    const curta = await request(app).post('/auth/login').send({ email: 'ana@exemplo.com', senha: '1234567' });
+    const malformado = await request(app).post('/auth/login').send({ email: 'isto-nao-e-email', senha: 'senha-correta-123' });
+    const longa = await request(app).post('/auth/login').send({ email: 'ana@exemplo.com', senha: 'x'.repeat(129) });
+
+    for (const resposta of [curta, malformado, longa]) {
+      expect(resposta.status).toBe(401);
+      expect(resposta.body).toEqual(referencia.body);
+    }
+    expect(referencia.body.erro.mensagem).toBe('E-mail ou senha incorretos.');
+  });
+
+  test('C15: campo ausente ou não textual responde 422 validacao', async () => {
+    const corpos = [
+      { email: 'ana@exemplo.com' },
+      { senha: 'senha-correta-123' },
+      { email: 123, senha: 'senha-correta-123' },
+      { email: 'ana@exemplo.com', senha: 12345678 },
+      { email: null, senha: null },
+    ];
+    for (const corpo of corpos) {
+      const resposta = await request(app).post('/auth/login').send(corpo);
+      expect(resposta.status).toBe(422);
+      expect(resposta.body.erro.codigo).toBe('validacao');
+    }
+  });
+
   test('C15 (C8): corpo sem e-mail ou sem senha responde 422', async () => {
     const semSenha = await request(app).post('/auth/login').send({ email: 'ana@exemplo.com' });
     expect(semSenha.status).toBe(422);

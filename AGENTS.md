@@ -21,7 +21,7 @@ Critérios de aceite: `specs/previsao-estoque.md`. Decisões de arquitetura: `do
 
 `tests/` cobre C3, C4, C5, C6, C8, C9, C11, C12, C14, C15, C16, C19 e C20 e `e2e/` cobre C1 e C2; `evals/` cobre C4 (eval 1), C5, C7, C9, C10 e C11 (a de provedor real para C13, eval 5, ainda não existe). Os testes e o e2e usam só `TEST_DATABASE_URL` e se recusam a rodar se ela for igual a `DATABASE_URL`. Husky roda `npm run lint && npm run typecheck` no `pre-commit` e `commitlint` no `commit-msg`; o agente grava o log de cada execução em `logs/agent.log` (no `.gitignore`); o CI (`.github/workflows/ci.yml`) tem os jobs `quality`, `test`, `e2e`, `evals` e `security`.
 
-**`SESSION_SECRET` é obrigatória** para subir o app (`npm run dev`, `npm start`) e para rodar `npm test` e `npm run test:e2e` localmente: sem ela (ou com menos de 32 caracteres) o app falha ao montar, não no primeiro login. Defina um valor qualquer de teste no `.env` ou no ambiente (nunca um valor real em arquivo versionado). O CI injeta um valor fixo de teste, sem nenhum dado real, em `.github/workflows/ci.yml`.
+**`SESSION_SECRET` é obrigatória** para subir o app (`npm run dev`, `npm start`) e para rodar `npm test` e `npm run test:e2e` localmente: sem ela (ou com menos de 32 caracteres) o app falha ao montar, não no primeiro login. Ela precisa estar exportada no ambiente (`export SESSION_SECRET=...`) ou carregada com `node --env-file=.env`: o Vitest não lê o `.env` sozinho. Use um valor qualquer de teste, nunca um valor real em arquivo versionado. O CI injeta um valor fixo de teste, sem nenhum dado real, em `.github/workflows/ci.yml`.
 
 Teste de tool calling dos provedores de LLM (Gemini principal, Groq reserva), sem dependências, com as chaves vindas do ambiente:
 
