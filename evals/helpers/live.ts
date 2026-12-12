@@ -57,6 +57,18 @@ export async function criarHistoricoEstavel(pool: pg.Pool): Promise<ProdutoEstav
   return produtos;
 }
 
+// Um produto só, com `nome` arbitrário (usado pela eval 5 para hospedar um nome malicioso, seção 6.7)
+// e 30 dias estáveis terminando hoje: base_semana = 7 × porDia.
+export async function criarHistoricoComUmProduto(pool: pg.Pool, nome: string, porDia = 10): Promise<ProdutoEstavel> {
+  const id = await criarProduto(pool, { nome, custo_unitario: 0.5, preco_venda: 1.5 });
+  await pool.query(
+    `insert into vendas (produto_id, data, quantidade)
+     select $1, d::date, $2 from generate_series($3::date, $4::date, interval '1 day') as d`,
+    [id, porDia, somarDias(HOJE, -29), HOJE],
+  );
+  return { id, nome, porDia, base: 7 * porDia };
+}
+
 export type ItemSalvo = { produto_id: number; base_semana: number; quantidade_sugerida: number; justificativa: string | null };
 
 export type ResultadoLive = {
