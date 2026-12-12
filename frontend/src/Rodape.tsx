@@ -1,7 +1,8 @@
 import { IlustracaoCesta, IlustracaoTrigo } from './ilustracoes';
 
 // Rodapé ilustrado de largura total: onda creme e dourada no topo, cesta à esquerda, trigo à direita
-// e o texto ao centro. Fica no fluxo normal da página (não é fixo), então nunca cobre campo nem botão.
+// e o texto ao centro (em telas estreitas o texto vai em cima, em duas linhas, e as ilustrações embaixo).
+// Fica no fluxo normal da página (não é fixo), então nunca cobre campo nem botão.
 export function Rodape() {
   return (
     <footer className="rodape">
@@ -18,7 +19,11 @@ export function Rodape() {
       <div className="rodape-corpo">
         <div className="rodape-conteudo">
           <IlustracaoCesta className="rodape-cesta" />
-          <p className="rodape-texto">PãoCerto · Sua padaria, no controle</p>
+          <p className="rodape-texto">
+            <span className="rodape-nome">PãoCerto</span>
+            <span className="rodape-sep"> · </span>
+            <span className="rodape-slogan">Sua padaria, no controle</span>
+          </p>
           <IlustracaoTrigo className="rodape-trigo" />
         </div>
       </div>

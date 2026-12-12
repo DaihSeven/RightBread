@@ -1,6 +1,8 @@
 // Ícones decorativos compartilhados (SVG inline próprio, sem biblioteca e sem imagem).
 // Todos são escondidos dos leitores de tela (aria-hidden); o sentido vem do texto ao lado.
 
+import { useId } from 'react';
+
 type Props = { className?: string; tamanho?: number };
 
 // Aviso (triângulo com exclamação): erros de campo e caixas de erro.
@@ -24,30 +26,109 @@ export function IconeCalendario({ className = 'icone icone-calendario', tamanho 
   );
 }
 
-// Ícones dos títulos das telas: marrom chapado (currentColor), sem contorno nem emoji.
+// Check dentro de um círculo (legenda da data, título do resultado). A cor vem do CSS (currentColor).
+export function IconeCheckCirculo({ className = 'icone icone-ok', tamanho = 18 }: Props) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" width={tamanho} height={tamanho} aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="11" fill="currentColor" />
+      <path d="M6.8 12.4l3.6 3.6 6.8-7.4" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+// Binóculo da "Prévia do evento" (cor vem do CSS, currentColor).
+export function IconeBinoculo({ className = 'icone icone-binoculo', tamanho = 24 }: Props) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" width={tamanho} height={tamanho} aria-hidden="true" focusable="false">
+      <rect x="3" y="3" width="6.4" height="10" rx="2.2" fill="currentColor" />
+      <rect x="14.6" y="3" width="6.4" height="10" rx="2.2" fill="currentColor" />
+      <rect x="9" y="8.2" width="6" height="5.2" rx="1.6" fill="currentColor" />
+      <circle cx="6.6" cy="16.2" r="5" fill="currentColor" />
+      <circle cx="17.4" cy="16.2" r="5" fill="currentColor" />
+      <circle cx="6.6" cy="16.2" r="2.7" fill="#fff" fillOpacity="0.4" />
+      <circle cx="17.4" cy="16.2" r="2.7" fill="#fff" fillOpacity="0.4" />
+      <path d="M4.6 15a2.4 2.4 0 0 1 2-1.3M15.4 15a2.4 2.4 0 0 1 2-1.3" fill="none" stroke="#fff" strokeOpacity="0.8" strokeWidth="1" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+// Ícones dos títulos das telas: pão e calendário dourados (degradê) com contorno marrom escuro fino.
+// Os ids dos degradês são únicos por instância (useId); são decorativos (aria-hidden).
+const CONTORNO = '#5F3014';
+
+function usarPrefixo(): string {
+  return `ic${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+}
+
 export function IconePao({ className = 'icone icone-titulo', tamanho = 40 }: Props) {
+  const p = usarPrefixo();
   return (
     <svg className={className} viewBox="0 0 32 32" width={tamanho} height={tamanho} aria-hidden="true" focusable="false">
+      <defs>
+        <radialGradient id={`${p}-crosta`} cx="45%" cy="35%" r="75%">
+          <stop offset="0" stopColor="#F6CB78" />
+          <stop offset="0.55" stopColor="#E8A33D" />
+          <stop offset="1" stopColor="#B8691E" />
+        </radialGradient>
+        <linearGradient id={`${p}-tabua`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#E8A33D" />
+          <stop offset="1" stopColor="#B8691E" />
+        </linearGradient>
+        <linearGradient id={`${p}-miolo`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#FFF1CC" />
+          <stop offset="1" stopColor="#F6CB78" />
+        </linearGradient>
+      </defs>
       <path
-        fillRule="evenodd"
-        fill="currentColor"
-        d="M4.5 21.5C2.5 20.6 2 18.3 3.3 16.5 5.3 13.4 10.6 9 16 9c5.4 0 10.7 4.4 12.7 7.5 1.3 1.8.8 4.1-1.2 5-.9.4-2 .5-3.3.5H7.8c-1.3 0-2.4-.1-3.3-.5zM10.6 13.4l2.6 4.9 2-.9-2.6-4.9zM15.6 12.3l2.6 4.9 2-.9-2.6-4.9zM20.6 13.4l2.4 4.5 1.9-.9-2.4-4.5z"
+        fill={`url(#${p}-crosta)`}
+        stroke={CONTORNO}
+        strokeWidth="1.1"
+        strokeLinejoin="round"
+        d="M4.5 21.5C2.5 20.6 2 18.3 3.3 16.5 5.3 13.4 10.6 9 16 9c5.4 0 10.7 4.4 12.7 7.5 1.3 1.8.8 4.1-1.2 5-.9.4-2 .5-3.3.5H7.8c-1.3 0-2.4-.1-3.3-.5z"
       />
-      <path fill="currentColor" d="M6 24h20c1 0 1.6.6 1.6 1.4S27 27 26 27H6c-1 0-1.6-.8-1.6-1.6S5 24 6 24z" />
+      <path
+        fill={`url(#${p}-miolo)`}
+        stroke={CONTORNO}
+        strokeWidth="0.6"
+        strokeLinejoin="round"
+        d="M10.6 13.4l2.6 4.9 2-.9-2.6-4.9zM15.6 12.3l2.6 4.9 2-.9-2.6-4.9zM20.6 13.4l2.4 4.5 1.9-.9-2.4-4.5z"
+      />
+      <path
+        fill={`url(#${p}-tabua)`}
+        stroke={CONTORNO}
+        strokeWidth="1"
+        d="M6 24h20c1 0 1.6.6 1.6 1.4S27 27 26 27H6c-1 0-1.6-.8-1.6-1.6S5 24 6 24z"
+      />
     </svg>
   );
 }
 
 export function IconeCalendarioTitulo({ className = 'icone icone-titulo', tamanho = 40 }: Props) {
+  const p = usarPrefixo();
   return (
     <svg className={className} viewBox="0 0 32 32" width={tamanho} height={tamanho} aria-hidden="true" focusable="false">
-      <rect x="9" y="3" width="3.2" height="7" rx="1.4" fill="currentColor" />
-      <rect x="19.8" y="3" width="3.2" height="7" rx="1.4" fill="currentColor" />
-      <path
-        fillRule="evenodd"
-        fill="currentColor"
-        d="M6 6.5h20a3 3 0 0 1 3 3V26a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V9.5a3 3 0 0 1 3-3zM6 12v13.5c0 .3.2.5.5.5h19c.3 0 .5-.2.5-.5V12zM8.5 14.5h3v3h-3zM14.5 14.5h3v3h-3zM20.5 14.5h3v3h-3zM8.5 20h3v3h-3zM14.5 20h3v3h-3zM20.5 20h3v3h-3z"
-      />
+      <defs>
+        <linearGradient id={`${p}-corpo`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#F4BC5C" />
+          <stop offset="1" stopColor="#E8A33D" />
+        </linearGradient>
+        <linearGradient id={`${p}-faixa`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#D98E2B" />
+          <stop offset="1" stopColor="#B8691E" />
+        </linearGradient>
+      </defs>
+      <rect x="3" y="6.5" width="26" height="22.5" rx="3.2" fill={`url(#${p}-corpo)`} stroke={CONTORNO} strokeWidth="1.3" />
+      <path d="M3 9.7a3.2 3.2 0 0 1 3.2-3.2h19.6A3.2 3.2 0 0 1 29 9.7V12H3z" fill={`url(#${p}-faixa)`} stroke={CONTORNO} strokeWidth="1.3" strokeLinejoin="round" />
+      <rect x="9" y="3" width="3.2" height="7" rx="1.4" fill={CONTORNO} />
+      <rect x="19.8" y="3" width="3.2" height="7" rx="1.4" fill={CONTORNO} />
+      <g fill="#FFF8E8" stroke={CONTORNO} strokeWidth="0.6">
+        <rect x="7.6" y="14.5" width="4" height="4" rx="0.9" />
+        <rect x="14" y="14.5" width="4" height="4" rx="0.9" />
+        <rect x="20.4" y="14.5" width="4" height="4" rx="0.9" />
+        <rect x="7.6" y="21" width="4" height="4" rx="0.9" />
+        <rect x="14" y="21" width="4" height="4" rx="0.9" />
+        <rect x="20.4" y="21" width="4" height="4" rx="0.9" />
+      </g>
     </svg>
   );
 }
