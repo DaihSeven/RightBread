@@ -36,6 +36,22 @@ export function IconeCheckCirculo({ className = 'icone icone-ok', tamanho = 18 }
   );
 }
 
+// Binóculo da "Prévia do evento" (cor vem do CSS, currentColor).
+export function IconeBinoculo({ className = 'icone icone-binoculo', tamanho = 24 }: Props) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" width={tamanho} height={tamanho} aria-hidden="true" focusable="false">
+      <rect x="3" y="3" width="6.4" height="10" rx="2.2" fill="currentColor" />
+      <rect x="14.6" y="3" width="6.4" height="10" rx="2.2" fill="currentColor" />
+      <rect x="9" y="8.2" width="6" height="5.2" rx="1.6" fill="currentColor" />
+      <circle cx="6.6" cy="16.2" r="5" fill="currentColor" />
+      <circle cx="17.4" cy="16.2" r="5" fill="currentColor" />
+      <circle cx="6.6" cy="16.2" r="2.7" fill="#fff" fillOpacity="0.4" />
+      <circle cx="17.4" cy="16.2" r="2.7" fill="#fff" fillOpacity="0.4" />
+      <path d="M4.6 15a2.4 2.4 0 0 1 2-1.3M15.4 15a2.4 2.4 0 0 1 2-1.3" fill="none" stroke="#fff" strokeOpacity="0.8" strokeWidth="1" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 // Ícones dos títulos das telas: pão e calendário dourados (degradê) com contorno marrom escuro fino.
 // Os ids dos degradês são únicos por instância (useId); são decorativos (aria-hidden).
 const CONTORNO = '#5F3014';
