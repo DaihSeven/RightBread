@@ -8,7 +8,7 @@ export const TEMPO_LIMITE_CONEXAO_MS = 10_000;
 
 // Neon exige SSL. O sslmode da URL é removido e o SSL é configurado explicitamente,
 // porque o pg dá prioridade ao que vem na string de conexão.
-export function criarPool(url: string): pg.Pool {
+export function criarPool(url: string, extras: pg.PoolConfig = {}): pg.Pool {
   const conexao = new URL(url);
   const usaSsl = conexao.searchParams.get('sslmode') === 'require';
   conexao.searchParams.delete('sslmode');
@@ -18,6 +18,7 @@ export function criarPool(url: string): pg.Pool {
     ssl: usaSsl ? { rejectUnauthorized: true } : undefined,
     max: 10,
     connectionTimeoutMillis: TEMPO_LIMITE_CONEXAO_MS,
+    ...extras,
   });
   // O Neon derruba conexões ociosas. Sem este listener, o 'error' do pool derrubaria o processo.
   // O pool descarta a conexão caída e abre outra na próxima consulta. Só a mensagem vai para o log,
