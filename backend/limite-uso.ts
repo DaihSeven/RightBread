@@ -12,6 +12,12 @@ const UMA_HORA_MS = 60 * 60 * 1000;
 export const MENSAGEM_LIMITE_PREVISAO =
   'Você atingiu o limite de previsões por hora. Tente de novo mais tarde.';
 
+export const LIMITE_AUTH_PADRAO = 10;
+const QUINZE_MIN_MS = 15 * 60 * 1000;
+
+// Mesma mensagem para POST /auth/login e POST /auth/cadastro (seção 5.0, C19).
+export const MENSAGEM_LIMITE_AUTH = 'Muitas tentativas. Tente de novo em alguns minutos.';
+
 // RATE_LIMIT_PREVISAO_POR_HORA (seção 7.6). Vazia vale o padrão; um valor que não é inteiro positivo
 // também vale o padrão, com um aviso no log, para um erro de digitação não derrubar o servidor.
 export function lerLimitePrevisao(env: NodeJS.ProcessEnv = process.env): number {
@@ -45,5 +51,28 @@ export function limitePrevisao(porHora: number): RequestHandler {
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     handler: (_req, _res, next) => next(new ErroApi('limite_de_uso', MENSAGEM_LIMITE_PREVISAO)),
+  });
+}
+
+// RATE_LIMIT_AUTH_POR_15MIN (seção 7.6). Vazia ou inválida vale o padrão, com um aviso no log.
+export function lerLimiteAuth(env: NodeJS.ProcessEnv = process.env): number {
+  const valor = env.RATE_LIMIT_AUTH_POR_15MIN?.trim();
+  if (!valor) return LIMITE_AUTH_PADRAO;
+  if (!/^[1-9]\d*$/.test(valor) || !Number.isSafeInteger(Number(valor))) {
+    console.warn(`RATE_LIMIT_AUTH_POR_15MIN inválida; usando o padrão ${LIMITE_AUTH_PADRAO}.`);
+    return LIMITE_AUTH_PADRAO;
+  }
+  return Number(valor);
+}
+
+// Por IP, somando POST /auth/login e POST /auth/cadastro (C19): a mesma instância é montada uma vez
+// e aplicada às duas rotas, para a contagem ser compartilhada entre elas.
+export function limiteAuth(por15Min: number): RequestHandler {
+  return rateLimit({
+    windowMs: QUINZE_MIN_MS,
+    limit: por15Min,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: (_req, _res, next) => next(new ErroApi('limite_de_uso', MENSAGEM_LIMITE_AUTH)),
   });
 }

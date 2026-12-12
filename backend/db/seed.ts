@@ -1,10 +1,14 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type pg from 'pg';
+import { gerarHash } from '../auth/senha';
 import { hojeSaoPaulo, somarDias } from '../datas';
 import { criarPool, lerDatabaseUrl } from './pool';
 
 const DIAS_DE_VENDAS = 45;
+
+// Precisa bater com o e-mail que a migration 003 usa no backfill (backend/db/migrations/003_usuarios.sql).
+export const DEMO_EMAIL = 'demo@paocerto.app.br';
 
 // Produtos fictícios. media = média de unidades por dia; fimDeSemana = multiplicador de sáb/dom.
 const PRODUTOS = [
@@ -30,8 +34,24 @@ function ehFimDeSemana(data: string): boolean {
   return dia === 0 || dia === 6;
 }
 
-// Só insere se produtos estiver vazia. Devolve true se inseriu.
+// Cria ou atualiza a conta de demonstração com o hash real de DEMO_SENHA (RN13, ADR 0005); sem a variável
+// definida, não mexe na conta (nunca há senha padrão no código). Independente do catálogo estar vazio ou não:
+// roda toda vez que o seed roda, inclusive na inicialização do deploy (seção 7.5).
+export async function garantirContaDemo(pool: pg.Pool, env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  const senha = env.DEMO_SENHA?.trim();
+  if (!senha) return;
+  const hash = await gerarHash(senha);
+  await pool.query(
+    `insert into usuarios (email, senha_hash) values ($1, $2)
+       on conflict (lower(email)) do update set senha_hash = excluded.senha_hash`,
+    [DEMO_EMAIL, hash],
+  );
+}
+
+// Só insere produtos se produtos estiver vazia. Devolve true se inseriu.
 export async function semear(pool: pg.Pool, hoje: string = hojeSaoPaulo()): Promise<boolean> {
+  await garantirContaDemo(pool);
+
   const client = await pool.connect();
   try {
     await client.query('begin');

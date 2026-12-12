@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { dataValida } from './datas';
 import { ErroApi } from './erros';
+import { SENHA_MAX, SENHA_MIN } from './auth/senha';
 
 // Valida a entrada com Zod. Dado inválido vira erro 422 (validacao) e nunca chega ao banco.
 export function validar<T extends z.ZodType>(schema: T, dados: unknown): z.infer<T> {
@@ -111,6 +112,26 @@ export const eventoSchema = z
   });
 
 export type Evento = z.infer<typeof eventoSchema>;
+
+// RN13: e-mail normalizado (minúsculas, sem espaços nas pontas) e senha de 8 a 128 caracteres.
+export const emailSchema = z
+  .string({ error: 'O e-mail deve ser um texto.' })
+  .trim()
+  .toLowerCase()
+  .min(1, 'Informe o e-mail.')
+  .email('E-mail inválido.');
+
+export const senhaSchema = z
+  .string({ error: 'A senha deve ser um texto.' })
+  .min(SENHA_MIN, `A senha deve ter de ${SENHA_MIN} a ${SENHA_MAX} caracteres.`)
+  .max(SENHA_MAX, `A senha deve ter de ${SENHA_MIN} a ${SENHA_MAX} caracteres.`);
+
+export const credenciaisSchema = z.object(
+  { email: emailSchema, senha: senhaSchema },
+  { error: 'O corpo deve ser um objeto JSON com email e senha.' },
+);
+
+export type Credenciais = z.infer<typeof credenciaisSchema>;
 
 // Id da previsão na rota (texto da URL): inteiro positivo que cabe na coluna `serial` (int4).
 const MAIOR_INT4 = 2_147_483_647;
