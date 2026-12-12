@@ -396,3 +396,6 @@ tbody tr:last-child td { border-bottom: none; }
   .rodape-texto { text-align: left; }
   .rodape-trigo { width: 4.75rem; }
 }
+
+/* ── Catálogo: cartão "Novo produto" com fundo pêssego bem fraco (o mesmo tom das abas inativas); os campos continuam brancos. */
+form.cartao:has(.novo-produto-titulo) { background: var(--creme-aba); border-color: #E6CDB4; }
