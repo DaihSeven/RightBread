@@ -97,7 +97,7 @@ test('C2: sem produtos a tela orienta cadastrar o primeiro', async ({ page }) =>
   await page.getByRole('tab', { name: 'Registrar Vendas' }).click();
   await expect(page.getByText('Você ainda não tem produtos para registrar vendas.')).toBeVisible();
   await page.getByRole('button', { name: 'Cadastre o primeiro no Catálogo' }).click();
-  await expect(page.getByRole('heading', { name: 'Catálogo' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Seus produtos' })).toBeVisible();
 });
 
 test('C2: erro ao carregar os produtos mostra mensagem e permite tentar de novo', async ({ page }) => {

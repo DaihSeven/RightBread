@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { hojeSaoPaulo } from '../formato';
+import { IconeAviso, IconeCalendario, IconeCalendarioTitulo } from '../icones';
 import { useProdutos } from '../useCarregar';
 
 type Props = { irParaCatalogo: () => void };
@@ -59,7 +60,12 @@ export function RegistrarVendas({ irParaCatalogo }: Props) {
 
   return (
     <section>
-      <h2>Registrar Vendas</h2>
+      <div className="secao-cabecalho">
+        <h2>
+          <IconeCalendarioTitulo /> Registrar Vendas
+        </h2>
+        <p>Informe quanto foi vendido de cada produto em um dia.</p>
+      </div>
       {estado.situacao === 'carregando' && <p role="status">Carregando produtos…</p>}
       {estado.situacao === 'erro' && (
         <div className="caixa-erro-linha" role="alert">
@@ -136,16 +142,6 @@ export function RegistrarVendas({ irParaCatalogo }: Props) {
   );
 }
 
-// Ícones decorativos (SVG inline, escondidos dos leitores de tela).
-function IconeAviso() {
-  return (
-    <svg className="icone icone-aviso" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
-      <path d="M12 2.5 22.5 21h-21z" fill="currentColor" />
-      <path d="M12 9.5v5" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" />
-      <circle cx="12" cy="17.6" r="1.3" fill="#fff" />
-    </svg>
-  );
-}
 
 function IconeInfo() {
   return (
@@ -157,11 +153,3 @@ function IconeInfo() {
   );
 }
 
-function IconeCalendario() {
-  return (
-    <svg className="icone icone-calendario" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-      <rect x="3" y="5" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" strokeWidth="2" />
-      <path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}

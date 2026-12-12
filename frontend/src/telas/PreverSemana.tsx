@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ErroDeApi, type BasePrevisao, type Previsao } from '../api';
 import { moeda } from '../formato';
+import { IconeGrafico } from '../icones';
 
 type Efeito = 'nenhum' | 'aumenta' | 'reduz';
 
@@ -141,7 +142,7 @@ export function PreverSemana({ irParaVendas }: Props) {
     <section>
       <div className="secao-cabecalho">
         <h2>
-          <span aria-hidden="true">📊</span> Previsão da próxima semana
+          <IconeGrafico /> Previsão da próxima semana
         </h2>
         <p>Informe um evento, veja a prévia e gere a previsão.</p>
       </div>
