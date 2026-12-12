@@ -97,7 +97,7 @@ export function rotasPrevisao(pool: pg.Pool, deps: Dependencias): Router {
     });
   });
 
-  // O rate limit (seção 7.4) fica para um PR seguinte.
+  // O rate limit (seção 7.4, C20) é montado em app.ts, antes do parser de JSON.
   rotas.post('/previsao', async (req, res) => {
     // RN5: o evento é validado antes de qualquer outra coisa.
     const { evento } = validar(corpoPrevisaoSchema, req.body ?? {});

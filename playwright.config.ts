@@ -18,7 +18,8 @@ export default defineConfig({
       // O backend sobe com o banco de teste no lugar de DATABASE_URL e migra antes de atender.
       command: 'npm run db:migrate && npm start',
       url: 'http://localhost:3000/produtos',
-      env: { DATABASE_URL: urlDeTeste, LLM_PROVIDER: 'fake', PORT: '3000' },
+      // Limite alto: a suíte inteira roda de um só IP e não pode esbarrar no rate limit do POST /previsao.
+      env: { DATABASE_URL: urlDeTeste, LLM_PROVIDER: 'fake', PORT: '3000', RATE_LIMIT_PREVISAO_POR_HORA: '1000' },
       reuseExistingServer: false,
       timeout: 60_000,
     },

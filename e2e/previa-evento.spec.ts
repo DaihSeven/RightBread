@@ -214,11 +214,59 @@ test('C3: erro 422 historico_insuficiente exibe aviso com link para aba de venda
   await expect(page.getByRole('button', { name: 'Registre as vendas' })).toBeVisible();
 });
 
-test('C3: entrada parcial com ponto não apaga estado do campo percentual (badInput)', async ({ page }) => {
+// O campo é de texto: o que o padeiro digitou fica visível e é validado como está (/^\d+$/).
+for (const parcial of ['1e', '5-']) {
+  test(`C3: entrada parcial "${parcial}" é percentual inválido, continua visível no campo, desabilita Gerar e não envia nada`, async ({ page }) => {
+    let envios = 0;
+    await page.route('**/previsao', (route) => {
+      if (route.request().method() === 'POST') envios += 1;
+      return route.fallback();
+    });
+    await rotearBase(page);
+    await irParaPrevisao(page);
+    await page.getByLabel('Aumenta').check();
+    await page.getByLabel('Percentual').pressSequentially(parcial);
+
+    await expect(page.getByLabel('Percentual')).toHaveValue(parcial);
+    await expect(page.getByText('Informe um número inteiro entre 1 e 200.')).toBeVisible();
+    await expect(page.getByText('Prévia do evento')).toBeHidden();
+    const gerar = page.getByRole('button', { name: /Gerar Previsão/ });
+    await expect(gerar).toBeDisabled();
+    await gerar.click({ force: true });
+    expect(envios).toBe(0);
+  });
+}
+
+test('C3: depois de uma entrada parcial ("1e"), apagar o campo limpa a mensagem e reabilita o Gerar', async ({ page }) => {
   await rotearBase(page);
   await irParaPrevisao(page);
   await page.getByLabel('Aumenta').check();
-  await page.getByLabel('Percentual').pressSequentially('10.');
-  // Com o badInput guard, o estado mantém "10" e a prévia continua ativa
+  const campo = page.getByLabel('Percentual');
+  const gerar = page.getByRole('button', { name: /Gerar Previsão/ });
+  await campo.pressSequentially('1e');
+  await expect(campo).toHaveValue('1e');
+  await expect(page.getByText('Informe um número inteiro entre 1 e 200.')).toBeVisible();
+  await expect(gerar).toBeDisabled();
+
+  await campo.fill('');
+
+  await expect(page.getByText('Informe um número inteiro entre 1 e 200.')).toBeHidden();
+  await expect(gerar).toBeEnabled();
+});
+
+test('C3: depois de uma entrada parcial ("1e"), digitar um número válido limpa a mensagem, mostra a prévia e reabilita o Gerar', async ({ page }) => {
+  await rotearBase(page);
+  await irParaPrevisao(page);
+  await page.getByLabel('Aumenta').check();
+  const campo = page.getByLabel('Percentual');
+  const gerar = page.getByRole('button', { name: /Gerar Previsão/ });
+  await campo.pressSequentially('1e');
+  await expect(campo).toHaveValue('1e');
+  await expect(gerar).toBeDisabled();
+
+  await campo.fill('15');
+
+  await expect(page.getByText('Informe um número inteiro entre 1 e 200.')).toBeHidden();
   await expect(page.getByText('Prévia do evento')).toBeVisible();
+  await expect(gerar).toBeEnabled();
 });

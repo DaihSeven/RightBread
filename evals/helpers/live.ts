@@ -24,7 +24,7 @@ function lerConfiguracao(): { ok: true } | { ok: false; motivo: string } {
 }
 
 export const configuracaoLive = lerConfiguracao();
-// Pula quando o provedor não está configurado — tanto localmente quanto em CI sem credenciais
+// Sem a configuração do provedor, as evals live são puladas só fora do CI e REPROVAM no CI
 // (fork PRs com trigger pull_request não recebem secrets do repo base).
 export const emCi = process.env.CI === 'true';
 export const pularLive = !configuracaoLive.ok && !emCi;

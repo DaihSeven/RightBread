@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { api } from '../api';
 import { lerDinheiro, moeda } from '../formato';
+import { IconeAviso, IconePao } from '../icones';
 import { useProdutos } from '../useCarregar';
 
 type Campos = { nome?: string; custo?: string; preco?: string };
@@ -58,68 +59,114 @@ export function Catalogo() {
     }
   }
 
+  // ✓ verde (só visual): o texto digitado já passa nas mesmas regras do envio e o campo não tem erro.
+  const nomeLimpo = nome.trim();
+  const custoLido = lerDinheiro(custo);
+  const precoLido = lerDinheiro(preco);
+  const valido = {
+    nome: !erros.nome && nomeLimpo.length > 0 && nomeLimpo.length <= 60,
+    custo: !erros.custo && !Number.isNaN(custoLido) && custoLido <= 9999.99,
+    preco: !erros.preco && !Number.isNaN(precoLido) && precoLido <= 9999.99,
+  };
+
   return (
     <section>
-      <h2>Catálogo</h2>
+      <div className="secao-cabecalho">
+        <h2>
+          <IconePao /> Seus produtos
+        </h2>
+        <p>Aqui estão os produtos cadastrados na sua padaria.</p>
+      </div>
+      {estado.situacao === 'carregando' && <p role="status">Carregando produtos…</p>}
+      {estado.situacao === 'erro' && (
+        <div className="caixa-erro-linha" role="alert">
+          <IconeAviso />
+          <p>{estado.mensagem}</p>
+          <button type="button" onClick={recarregar}>Tentar de novo</button>
+        </div>
+      )}
+      {estado.situacao === 'pronto' && estado.produtos.length === 0 && (
+        <p className="vazio">Você ainda não tem produtos. Cadastre o primeiro no formulário abaixo.</p>
+      )}
+      {estado.situacao === 'pronto' && estado.produtos.length > 0 && (
+        <ul className="lista-produtos">
+          {estado.produtos.map((p) => (
+            <li key={p.id} className="produto-cartao">
+              <span className="produto-nome">{p.nome}</span>
+              <span className="produto-valor">
+                <span className="produto-rotulo">Custo:</span> {moeda(p.custo_unitario)}
+              </span>
+              <span className="produto-valor">
+                <span className="produto-rotulo">Preço:</span> {moeda(p.preco_venda)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <form onSubmit={cadastrar} noValidate className="cartao">
-        <h3>Cadastrar produto</h3>
-        <Campo id="nome" rotulo="Nome" erro={erros.nome}>
+        <h3 className="novo-produto-titulo">
+          <IconeMais /> Novo produto
+        </h3>
+        <Campo id="nome" rotulo="Nome" erro={erros.nome} valido={valido.nome}>
           <input id="nome" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={80} autoComplete="off"
             aria-invalid={!!erros.nome} aria-describedby={erros.nome ? 'erro-nome' : undefined} />
         </Campo>
-        <Campo id="custo" rotulo="Custo unitário (R$)" erro={erros.custo}>
+        <Campo id="custo" rotulo="Custo unitário (R$)" erro={erros.custo} valido={valido.custo}>
           <input id="custo" value={custo} onChange={(e) => setCusto(e.target.value)} inputMode="decimal" placeholder="0,00" autoComplete="off"
             aria-invalid={!!erros.custo} aria-describedby={erros.custo ? 'erro-custo' : undefined} />
         </Campo>
-        <Campo id="preco" rotulo="Preço de venda (R$)" erro={erros.preco}>
+        <Campo id="preco" rotulo="Preço de venda (R$)" erro={erros.preco} valido={valido.preco}>
           <input id="preco" value={preco} onChange={(e) => setPreco(e.target.value)} inputMode="decimal" placeholder="0,00" autoComplete="off"
             aria-invalid={!!erros.preco} aria-describedby={erros.preco ? 'erro-preco' : undefined} />
         </Campo>
-        {erroGeral && <p className="erro" role="alert">{erroGeral}</p>}
+        {erroGeral && (
+          <div className="caixa-erro-linha" role="alert">
+            <IconeAviso />
+            <p>{erroGeral}</p>
+          </div>
+        )}
         {sucesso && <p className="sucesso" role="status">{sucesso}</p>}
         <button type="submit" className="primario" disabled={enviando}>
           {enviando ? 'Cadastrando…' : 'Cadastrar'}
         </button>
       </form>
 
-      <h3>Produtos</h3>
-      {estado.situacao === 'carregando' && <p role="status">Carregando produtos…</p>}
-      {estado.situacao === 'erro' && (
-        <div className="erro" role="alert">
-          <p>{estado.mensagem}</p>
-          <button type="button" onClick={recarregar}>Tentar de novo</button>
-        </div>
-      )}
       {estado.situacao === 'pronto' && estado.produtos.length === 0 && (
-        <p className="vazio">Você ainda não tem produtos. Cadastre o primeiro no formulário acima.</p>
-      )}
-      {estado.situacao === 'pronto' && estado.produtos.length > 0 && (
-        <table>
-          <thead>
-            <tr><th scope="col">Nome</th><th scope="col" className="num">Custo</th><th scope="col" className="num">Preço</th></tr>
-          </thead>
-          <tbody>
-            {estado.produtos.map((p) => (
-              <tr key={p.id}>
-                <td>{p.nome}</td>
-                <td className="num">{moeda(p.custo_unitario)}</td>
-                <td className="num">{moeda(p.preco_venda)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <p className="dica-box">
+          <span>
+            <strong>Dica:</strong> cadastre seu primeiro produto para começar a registrar vendas e prever a próxima semana.
+          </span>
+        </p>
       )}
     </section>
   );
 }
 
-function Campo(props: { id: string; rotulo: string; erro?: string; children: ReactNode }) {
+function Campo(props: { id: string; rotulo: string; erro?: string; valido?: boolean; children: ReactNode }) {
   return (
     <div className="campo">
       <label htmlFor={props.id}>{props.rotulo}</label>
-      {props.children}
-      {props.erro && <p className="erro-campo" id={`erro-${props.id}`}>{props.erro}</p>}
+      <div className="campo-entrada">
+        {props.children}
+        {props.valido && <span className="campo-ok" aria-hidden="true">✓</span>}
+      </div>
+      {props.erro && (
+        <p className="erro-campo" id={`erro-${props.id}`}>
+          <IconeAviso />
+          <span>{props.erro}</span>
+        </p>
+      )}
     </div>
+  );
+}
+
+// Ícones decorativos (SVG inline, escondidos dos leitores de tela).
+function IconeMais() {
+  return (
+    <svg className="icone icone-mais" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="11" fill="currentColor" />
+      <path d="M12 6.5v11M6.5 12h11" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
   );
 }

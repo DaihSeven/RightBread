@@ -383,7 +383,7 @@ TypeScript em tudo, em um monorepo com npm workspaces (`frontend`, `backend`).
 | `GET` | `/previsao/base` | Devolve a base da semana por produto e no total, para a prévia da RN9 |
 | `POST` | `/previsao` | Corpo `{ evento: { descricao?, efeito?, percentual? } }`; aciona o agente e devolve a previsão |
 | `PATCH` | `/previsoes/:id/aprovar` | Muda o status para aprovado |
-| `GET` | `/health` | Verifica o processo e a conexão com o banco |
+| `GET` | `/health` | Verifica o processo e a conexão com o banco (`select 1`): 200 `{ "status": "ok" }`; se o banco falhar ou não responder em 5 s, 503 `{ "status": "banco_indisponivel" }`. Não expõe configuração, versão nem segredo e foge do formato de erro da 7.3, porque quem lê é a plataforma |
 
 **Sessão.** Só `GET /health`, `POST /auth/cadastro`, `POST /auth/login` e `POST /auth/logout` são públicas; todas as outras rotas exigem sessão (RN14) e respondem 401 `nao_autenticado` sem ela. Todas as rotas filtram pelo padeiro da sessão (RN15). `POST /vendas` com `produto_id` desconhecido ou de outro padeiro responde 404 `nao_encontrado` com "Produto não encontrado: 7, 9." (os ids, separados por vírgula) e nada do lote é gravado.
 
@@ -499,13 +499,15 @@ Mensagens de `servico_indisponivel` (503):
 | Limite de 6 iterações (C10) | "Não foi possível concluir a previsão. Tente novamente." |
 | Qualquer outra falha inesperada | "Serviço indisponível no momento. Tente novamente." |
 
+Mensagem de `limite_de_uso` (429) no `POST /previsao`: "Você atingiu o limite de previsões por hora. Tente de novo mais tarde." A resposta traz o cabeçalho `Retry-After`, com os segundos até o limite liberar (C20).
+
 ### 7.4 Segurança e limites
 
 - Toda entrada passa por Zod; dado inválido nunca é gravado.
 - Corpo de requisição limitado a 100 KB.
-- `POST /previsao` tem rate limit por padeiro e por IP (padrão 10 por hora em cada um), para proteger a cota do modelo gratuito, que o cadastro aberto divide entre todos os padeiros.
+- `POST /previsao` tem rate limit por padeiro e por IP (padrão 10 por hora em cada um), para proteger a cota do modelo gratuito, que o cadastro aberto divide entre todos os padeiros. O limite roda antes da validação, da consulta de histórico e do LLM, e toda chamada conta, inclusive as recusadas por validação (C20). A contagem fica em memória, numa janela fixa de 1 hora por instância, e zera quando o processo reinicia; o deploy tem uma instância só. Enquanto o login não existe no código, vale só o limite por IP.
 - `POST /auth/cadastro` e `POST /auth/login` têm rate limit por IP (padrão 10 tentativas a cada 15 minutos, somando as duas rotas, `RATE_LIMIT_AUTH_POR_15MIN`); acima disso, 429 `limite_de_uso` (C19).
-- O servidor confia no proxy da plataforma (`trust proxy`) para ver o IP real; sem isso, atrás do Render, todos os acessos pareceriam vir do mesmo IP e dividiriam um único limite.
+- O servidor confia no proxy da plataforma (`trust proxy`) para ver o IP real; sem isso, atrás do Render, todos os acessos pareceriam vir do mesmo IP e dividiriam um único limite. O valor vem de `TRUST_PROXY` (no Render, `1`); sem ela, fica desligado, o padrão no desenvolvimento local.
 - Senha só como hash `scrypt` (RN13); sessão por cookie `httpOnly` (RN14).
 - A chave do LLM existe só no backend. O frontend chama apenas a API do próprio app, na mesma origem, então não há CORS.
 
@@ -528,7 +530,8 @@ Um serviço único: o backend serve o `frontend/dist`. O build roda `npm run bui
 | `LLM_PROVIDER` | Opcional. `openai-compatible` (padrão) ou `fake` (só testes e CI) | Qualquer um |
 | `LLM_PRICE_IN_PER_1M`, `LLM_PRICE_OUT_PER_1M` | Preço por milhão de tokens (opcional, padrão 0) | Qualquer um |
 | `PORT` | Porta do servidor (padrão 3000) | Plataforma |
-| `RATE_LIMIT_PREVISAO_POR_HORA` | Limite do `POST /previsao`, por padeiro e por IP (padrão 10) | Qualquer um |
+| `RATE_LIMIT_PREVISAO_POR_HORA` | Limite do `POST /previsao`, por padeiro e por IP (padrão 10; valor que não é inteiro positivo também vale 10) | Qualquer um |
+| `TRUST_PROXY` | Quantos proxies à frente do servidor são confiáveis, para o rate limit ver o IP real (Render: `1`). Vazia deixa o `trust proxy` desligado | Plataforma |
 | `SESSION_SECRET` | **Obrigatória.** Texto aleatório de pelo menos 32 caracteres, que assina o token de sessão | Codespaces secrets (um valor por pessoa), plataforma (valor próprio). No CI, um valor fixo de teste no workflow (planejado: o `ci.yml` atual ainda não o define) |
 | `SESSION_DIAS` | Validade da sessão em dias (opcional, padrão 7) | Qualquer um |
 | `RATE_LIMIT_AUTH_POR_15MIN` | Limite de `POST /auth/login` e `POST /auth/cadastro` por IP (opcional, padrão 10) | Qualquer um |
@@ -571,6 +574,7 @@ A spec fica em `specs/previsao-estoque.md` com este conteúdo. Cada critério te
 | C17 | **Enquanto** estiver logado, **o sistema deve** listar, criar e alterar apenas dados do próprio padeiro. **Se** a requisição citar um id de outro padeiro (produto, venda ou previsão), **então o sistema deve** responder 404 e não alterar nada. | `tests/isolamento.test.ts` (planejado) + `e2e/isolamento.spec.ts` (planejado) |
 | C18 | **Quando** o agente rodar, **o sistema deve** ler e gravar apenas dados do padeiro logado. **Se** o modelo enviar a `salvar_previsao` um `produto_id` de outro padeiro (V7, que roda antes da V3), **então o sistema deve** devolver o erro da V7 ao modelo e não gravar. | `tests/validacao-salvar-previsao.test.ts` (caso V7, planejado) + eval 8 (planejada) |
 | C19 | **Se** o número de tentativas de login ou cadastro de um mesmo IP passar do limite, **então o sistema deve** responder 429 `limite_de_uso`. | `tests/auth-limite.test.ts` (planejado) |
+| C20 | **Se** o número de chamadas a `POST /previsao` de um mesmo IP passar do limite por hora, **então o sistema deve** responder 429 `limite_de_uso` com o cabeçalho `Retry-After`, sem consultar o histórico e sem chamar o LLM. | `tests/limite-previsao.test.ts` |
 
 ---
 
@@ -781,5 +785,5 @@ flowchart LR
 | Contexto para o agente | Seção 10.3: AGENTS.md real, CLAUDE.md com `@AGENTS.md`, 1 skill e 1 subagent com symlink |
 | Harness e CI | Seção 11: Husky, commitlint, CI com lint, type check, testes e evals, main protegida, scan de segredos e checagem de dependências |
 | Revisão e histórico | Seções 10.4 e 11: agente de revisão, PRs pequenos que citam a spec, comentários respondidos em commits, template de PR |
-| Spec e testes | Seções 8 e 9: EARS C1 a C19, e2e ligados aos critérios, todo critério com teste, ADRs |
+| Spec e testes | Seções 8 e 9: EARS C1 a C20, e2e ligados aos critérios, todo critério com teste, ADRs |
 | Portfólio | Seção 13: README completo; produto no ar (7.5) |

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { hojeSaoPaulo } from '../formato';
+import { IconeAviso, IconeCalendario, IconeCalendarioTitulo } from '../icones';
 import { useProdutos } from '../useCarregar';
 
 type Props = { irParaCatalogo: () => void };
@@ -55,12 +56,20 @@ export function RegistrarVendas({ irParaCatalogo }: Props) {
     }
   }
 
+  const hoje = hojeSaoPaulo();
+
   return (
     <section>
-      <h2>Registrar Vendas</h2>
+      <div className="secao-cabecalho">
+        <h2>
+          <IconeCalendarioTitulo /> Registrar Vendas
+        </h2>
+        <p>Informe quanto foi vendido de cada produto em um dia.</p>
+      </div>
       {estado.situacao === 'carregando' && <p role="status">Carregando produtos…</p>}
       {estado.situacao === 'erro' && (
-        <div className="erro" role="alert">
+        <div className="caixa-erro-linha" role="alert">
+          <IconeAviso />
           <p>{estado.mensagem}</p>
           <button type="button" onClick={recarregar}>Tentar de novo</button>
         </div>
@@ -79,27 +88,50 @@ export function RegistrarVendas({ irParaCatalogo }: Props) {
         >
           <div className="campo">
             <label htmlFor="data">Data</label>
-            <input id="data" type="date" value={data} max={hojeSaoPaulo()}
-              onChange={(e) => { setData(e.target.value); setTotal(null); }} />
+            <div className="campo-data">
+              <input id="data" type="date" value={data} max={hoje} aria-describedby="legenda-data"
+                onChange={(e) => { setData(e.target.value); setTotal(null); }} />
+              <IconeCalendario />
+            </div>
+            <p className="data-hoje" id="legenda-data">
+              {data === hoje ? 'Data de hoje. Não aceitamos datas futuras.' : 'Não aceitamos datas futuras.'}
+            </p>
           </div>
-          <p className="dica">Deixe em branco o produto sem registro no dia. Digite 0 se não vendeu nada.</p>
+          <div className="caixa-info">
+            <IconeInfo />
+            <span>
+              <strong>Em branco</strong> = sem registro / <strong>0</strong> = venda com zero
+            </span>
+          </div>
           {estado.produtos.map((p) => (
             <div className="campo" key={p.id}>
-              <label htmlFor={`qtd-${p.id}`}>{p.nome}</label>
-              <input
-                id={`qtd-${p.id}`}
-                value={quantidades[p.id] ?? ''}
-                onChange={(e) => setQuantidades({ ...quantidades, [p.id]: e.target.value })}
-                inputMode="numeric"
-                placeholder="Quantidade"
-                autoComplete="off"
-                aria-invalid={!!errosPorProduto[p.id]}
-                aria-describedby={errosPorProduto[p.id] ? `erro-qtd-${p.id}` : undefined}
-              />
-              {errosPorProduto[p.id] && <p className="erro-campo" id={`erro-qtd-${p.id}`}>{errosPorProduto[p.id]}</p>}
+              <div className="venda-linha">
+                <label htmlFor={`qtd-${p.id}`}>{p.nome}</label>
+                <input
+                  id={`qtd-${p.id}`}
+                  value={quantidades[p.id] ?? ''}
+                  onChange={(e) => setQuantidades({ ...quantidades, [p.id]: e.target.value })}
+                  inputMode="numeric"
+                  placeholder="Quantidade"
+                  autoComplete="off"
+                  aria-invalid={!!errosPorProduto[p.id]}
+                  aria-describedby={errosPorProduto[p.id] ? `erro-qtd-${p.id}` : undefined}
+                />
+              </div>
+              {errosPorProduto[p.id] && (
+                <p className="erro-campo" id={`erro-qtd-${p.id}`}>
+                  <IconeAviso />
+                  <span>{errosPorProduto[p.id]}</span>
+                </p>
+              )}
             </div>
           ))}
-          {erroGeral && <p className="erro" role="alert">{erroGeral}</p>}
+          {erroGeral && (
+            <div className="caixa-erro-linha" role="alert">
+              <IconeAviso />
+              <p>{erroGeral}</p>
+            </div>
+          )}
           {total !== null && <p className="sucesso" role="status">Total de itens registrados: {total}</p>}
           <button type="submit" className="primario" disabled={salvando}>
             {salvando ? 'Salvando…' : 'Salvar Dia'}
@@ -109,3 +141,15 @@ export function RegistrarVendas({ irParaCatalogo }: Props) {
     </section>
   );
 }
+
+
+function IconeInfo() {
+  return (
+    <svg className="icone icone-info" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" strokeWidth="2" />
+      <path d="M12 11v6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="12" cy="7.4" r="1.3" fill="currentColor" />
+    </svg>
+  );
+}
+
