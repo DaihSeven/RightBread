@@ -281,7 +281,7 @@ tbody tr:last-child td { border-bottom: none; }
 .data-hoje { color: var(--verde-acao); font-size: 0.875rem; font-weight: 600; margin: 0.3rem 0 0; }
 .produtos-titulo { font-weight: 700; font-size: 1rem; margin: 1rem 0 0.5rem; }
 .venda-linha { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.65rem; }
-.venda-linha label { flex: 1; min-width: 0; margin: 0; font-weight: 600; }
+.venda-linha label { flex: 1; min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .venda-linha input:not([type='radio']):not([type='checkbox']) { width: 8rem; flex-shrink: 0; }
 
 /* ── Bloco número ── */
@@ -304,8 +304,9 @@ tbody tr:last-child td { border-bottom: none; }
 .produto-valor { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .produto-rotulo { color: #6b5744; }
 @media (max-width: 30rem) {
-  .produto-cartao { grid-template-columns: 1fr 1fr; }
+  .produto-cartao { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .produto-cartao .produto-nome { grid-column: 1 / -1; }
+  .produto-valor { white-space: normal; }
 }
 
 /* ── Campo com ✓ de válido ── */
