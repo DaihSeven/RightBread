@@ -26,6 +26,16 @@ export function IconeCalendario({ className = 'icone icone-calendario', tamanho 
   );
 }
 
+// Check dentro de um círculo (legenda da data, título do resultado). A cor vem do CSS (currentColor).
+export function IconeCheckCirculo({ className = 'icone icone-ok', tamanho = 18 }: Props) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" width={tamanho} height={tamanho} aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="11" fill="currentColor" />
+      <path d="M6.8 12.4l3.6 3.6 6.8-7.4" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 // Ícones dos títulos das telas: pão e calendário dourados (degradê) com contorno marrom escuro fino.
 // Os ids dos degradês são únicos por instância (useId); são decorativos (aria-hidden).
 const CONTORNO = '#5F3014';

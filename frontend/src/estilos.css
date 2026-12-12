@@ -313,7 +313,8 @@ tbody tr:last-child td { border-bottom: none; }
 .plano-aprovado { background: var(--verde-claro); border: 1px solid #a8d5a0; border-radius: 10px; padding: 0.9rem 1rem; display: flex; align-items: center; gap: 0.5rem; color: var(--verde-confirm); font-weight: 700; margin-top: 0.75rem; }
 
 /* ── Registrar Vendas ── */
-.data-hoje { color: var(--verde-acao); font-size: 0.875rem; font-weight: 600; margin: 0.3rem 0 0; }
+.data-hoje { display: flex; align-items: center; gap: 0.4rem; color: var(--verde-acao); font-size: 0.875rem; font-weight: 600; margin: 0.3rem 0 0; }
+.icone-ok { color: var(--verde-acao); }
 .produtos-titulo { font-weight: 700; font-size: 1rem; margin: 1rem 0 0.5rem; }
 .venda-linha { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.65rem; }
 .venda-linha label { flex: 1; min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
