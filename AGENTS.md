@@ -19,7 +19,7 @@ Critérios de aceite: `specs/previsao-estoque.md`. Decisões de arquitetura: `do
 | `npm run evals` | Vitest em `evals/`: as evals 3, 4, 6 e 7 (cliente fake), as live 1 e 2 (provedor real; sem configuração do provedor elas são puladas localmente — no CI elas sempre rodam e, sem `LLM_BASE_URL` e `GEMINI_API_KEY`, falham) e o teste `infra: smoke`; a live 5 chega num PR seguinte |
 | `npm run db:migrate` / `npm run db:seed` | Migrações (idempotentes, em `backend/db/migrations/`) e seed (só insere se `produtos` estiver vazia); leem `DATABASE_URL` |
 
-`tests/` cobre C3, C4, C5, C6, C8, C9, C11, C12 e C20 e `e2e/` cobre C1 e C2; `evals/` cobre C4 (eval 1), C5, C7, C9, C10 e C11 (a de provedor real para C13, eval 5, ainda não existe). Os testes e o e2e usam só `TEST_DATABASE_URL` e se recusam a rodar se ela for igual a `DATABASE_URL`. Husky roda `npm run lint && npm run typecheck` no `pre-commit` e `commitlint` no `commit-msg`; o agente grava o log de cada execução em `logs/agent.log` (no `.gitignore`); o CI (`.github/workflows/ci.yml`) tem os jobs `quality`, `test`, `e2e`, `evals` e `security`.
+`tests/` cobre C3, C4, C5, C6, C8, C9, C11, C12, C14, C15, C16, C19 e C20 e `e2e/` cobre C1 e C2; `evals/` cobre C4 (eval 1), C5, C7, C9, C10 e C11 (a de provedor real para C13, eval 5, ainda não existe). Os testes e o e2e usam só `TEST_DATABASE_URL` e se recusam a rodar se ela for igual a `DATABASE_URL`. Husky roda `npm run lint && npm run typecheck` no `pre-commit` e `commitlint` no `commit-msg`; o agente grava o log de cada execução em `logs/agent.log` (no `.gitignore`); o CI (`.github/workflows/ci.yml`) tem os jobs `quality`, `test`, `e2e`, `evals` e `security`.
 
 Teste de tool calling dos provedores de LLM (Gemini principal, Groq reserva), sem dependências, com as chaves vindas do ambiente:
 
@@ -37,6 +37,7 @@ Regras do documento (RN13 a RN15, seção 5.0 e ADR 0005), que chegam ao código
 - Testes e e2e de dados entram logados por um helper único que cria um padeiro novo por teste e devolve a sessão; testes de isolamento usam dois padeiros.
 - Evals: a eval 8 (`isolamento_agente`, cliente fake) e o ajuste da eval 5 (segundo padeiro no banco) são planejadas; `npm run evals` passará a ter oito.
 - Com o login, o seed cria ou atualiza a conta de demonstração só se `DEMO_SENHA` estiver definida (hoje ele ainda só insere se `produtos` estiver vazia).
+- **Backend de login (`feat/auth-backend`):** `usuarios`, `usuario_id` (anulável) em `produtos`/`vendas`/`previsoes`, `backend/auth/` (senha, sessão, `exigirLogin`) e as rotas `/auth/*` já existem. `exigirLogin` ainda não está ligado em nenhuma rota de negócio, e `usuario_id` ainda não é preenchido por nenhuma delas (inclusive o seed de produtos) — isso é o PR de isolamento, que também aplica `not null` nas três colunas e troca `produtos_nome_uq` para `(usuario_id, lower(nome))`.
 
 ## Estrutura
 
@@ -63,6 +64,7 @@ projeto/
 ├── frontend/
 ├── backend/
 │   ├── agent/ (loop.ts, tools/, prompts/, llm/)
+│   ├── auth/ (senha.ts, sessao.ts, middleware.ts)
 │   └── db/migrations/
 ├── evals/   e2e/   tests/
 ├── .env.example
