@@ -265,10 +265,14 @@ tbody tr:last-child td { border-bottom: none; }
 .secao-cabecalho p { margin: 0; color: #6b5744; font-size: 0.9rem; }
 
 /* ── Novo produto header ── */
-.novo-produto-titulo { display: flex; align-items: center; gap: 0.5rem; font-size: 1.05rem; font-weight: 700; color: var(--laranja); margin-bottom: 0.85rem; }
+.novo-produto-titulo { display: flex; align-items: center; gap: 0.5rem; font-size: 1.05rem; font-weight: 700; color: var(--marrom-medio); margin-bottom: 0.85rem; }
+.icone { flex-shrink: 0; }
+.icone-mais { color: var(--laranja); } /* laranja só no ícone, nunca em texto (contraste < 4,5:1) */
+.icone-aviso { color: var(--vermelho); }
+.icone-info { color: var(--marrom-medio); }
 
 /* ── Dica box ── */
-.dica-box { background: var(--creme-dica); border: 1px solid #d4b896; border-radius: 8px; padding: 0.65rem 0.9rem; font-size: 0.875rem; display: flex; gap: 0.5rem; margin-top: 1rem; }
+.dica-box { background: var(--creme-dica); border: 1px solid #d4b896; border-radius: 8px; padding: 0.65rem 0.9rem; font-size: 0.875rem; display: flex; gap: 0.5rem; margin: 1rem 0 0; }
 
 /* ── Approve success ── */
 .plano-aprovado { background: var(--verde-claro); border: 1px solid #a8d5a0; border-radius: 10px; padding: 0.9rem 1rem; display: flex; align-items: center; gap: 0.5rem; color: var(--verde-confirm); font-weight: 700; margin-top: 0.75rem; }
@@ -283,3 +287,46 @@ tbody tr:last-child td { border-bottom: none; }
 /* ── Bloco número ── */
 .bloco-numero { font-weight: 700; color: var(--marrom-medio); }
 .bloco-opcional { color: var(--laranja); font-weight: 600; font-size: 0.9rem; margin-left: 0.3rem; }
+
+/* ── Catálogo: lista de produtos em cartões ── */
+.lista-produtos { list-style: none; margin: 0 0 1.25rem; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.produto-cartao {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8.5rem 8.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--branco);
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+}
+.produto-cartao .produto-nome { font-weight: 700; overflow-wrap: anywhere; }
+.produto-valor { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.produto-rotulo { color: #6b5744; }
+@media (max-width: 30rem) {
+  .produto-cartao { grid-template-columns: 1fr 1fr; }
+  .produto-cartao .produto-nome { grid-column: 1 / -1; }
+}
+
+/* ── Campo com ✓ de válido ── */
+.campo-entrada { position: relative; }
+.campo-entrada input:not([type='radio']):not([type='checkbox']) { padding-right: 2.25rem; }
+.campo-ok { position: absolute; right: 0.8rem; top: 50%; transform: translateY(-50%); color: var(--verde-acao); font-weight: 800; pointer-events: none; }
+.erro-campo .icone { margin-top: 0.1rem; }
+
+/* ── Caixa de erro clara com ícone ── */
+.caixa-erro-linha {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: var(--fundo-erro);
+  border: 1.5px solid var(--vermelho);
+  border-radius: 10px;
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 1rem;
+  color: var(--vermelho);
+  font-weight: 600;
+  flex-wrap: wrap;
+}
+.caixa-erro-linha p { margin: 0; flex: 1 1 12rem; }
+.caixa-erro-linha button { padding: 0.4rem 0.9rem; }
