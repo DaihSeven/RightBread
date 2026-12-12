@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { api } from '../api';
 import { lerDinheiro, moeda } from '../formato';
+import { IconeAviso, IconePao } from '../icones';
 import { useProdutos } from '../useCarregar';
 
 type Campos = { nome?: string; custo?: string; preco?: string };
@@ -70,9 +71,12 @@ export function Catalogo() {
 
   return (
     <section>
-      <h2>Catálogo</h2>
-
-      <h3>Seus produtos</h3>
+      <div className="secao-cabecalho">
+        <h2>
+          <IconePao /> Seus produtos
+        </h2>
+        <p>Aqui estão os produtos cadastrados na sua padaria.</p>
+      </div>
       {estado.situacao === 'carregando' && <p role="status">Carregando produtos…</p>}
       {estado.situacao === 'erro' && (
         <div className="caixa-erro-linha" role="alert">
@@ -163,16 +167,6 @@ function IconeMais() {
     <svg className="icone icone-mais" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
       <circle cx="12" cy="12" r="11" fill="currentColor" />
       <path d="M12 6.5v11M6.5 12h11" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function IconeAviso() {
-  return (
-    <svg className="icone icone-aviso" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
-      <path d="M12 2.5 22.5 21h-21z" fill="currentColor" />
-      <path d="M12 9.5v5" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" />
-      <circle cx="12" cy="17.6" r="1.3" fill="#fff" />
     </svg>
   );
 }
