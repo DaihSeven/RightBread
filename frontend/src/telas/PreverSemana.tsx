@@ -79,7 +79,7 @@ export function PreverSemana({ irParaVendas }: Props) {
   }, [carregarBase]);
 
   const limiteMax = efeito === 'aumenta' ? 200 : 90;
-  // /^\d+$/ rejects floats ("1.5"), scientific notation ("1e2") and non-digits ("abc").
+  // /^\d+$/ on the raw typed text rejects floats ("1.5"), scientific notation ("1e2") and non-digits ("abc").
   const percentualValido =
     efeito !== 'nenhum' &&
     /^\d+$/.test(percentual) &&
@@ -104,7 +104,7 @@ export function PreverSemana({ irParaVendas }: Props) {
     if (percentualInvalido) return;
     setGerando(true);
     setErroGeracao('');
-    setPrevisao(null);
+    // O plano anterior fica na tela até a nova geração chegar com sucesso (uma geração com erro não o apaga).
     setErroAprovacao('');
     try {
       const eventoPayload: { descricao?: string; efeito?: string; percentual?: number } = {};
@@ -193,12 +193,10 @@ export function PreverSemana({ irParaVendas }: Props) {
           <div className="campo-sufixo">
             <input
               id="percentual"
-              type="number"
-              min="1"
-              max={limiteMax}
-              value={percentual}
-              onChange={(e) => { if (!e.target.validity.badInput) setPercentual(e.target.value); }}
+              type="text"
               inputMode="numeric"
+              value={percentual}
+              onChange={(e) => setPercentual(e.target.value)}
               placeholder={efeito === 'nenhum' ? '—' : `1 a ${limiteMax}`}
               disabled={efeito === 'nenhum'}
               aria-disabled={efeito === 'nenhum'}
@@ -414,7 +412,7 @@ export function PreverSemana({ irParaVendas }: Props) {
             type="button"
             className="primario"
             onClick={aprovarPlano}
-            disabled={aprovando}
+            disabled={aprovando || gerando}
             aria-busy={aprovando}
           >
             {aprovando ? (
