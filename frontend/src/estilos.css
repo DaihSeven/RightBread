@@ -23,7 +23,7 @@
   --creme-rodape: #FBEFD6;
   --largura: 60rem; /* largura do conteúdo (container centralizado) */
   --pad-x: max(1rem, calc((100% - var(--largura)) / 2));
-  --onda-h: clamp(3.25rem, 6vw, 5.5rem);
+  --onda-h: clamp(2.75rem, 5vw, 4.5rem); /* curva marrom desce até ~28/60, a bege (2ª curva) até ~34/60 e as abas começam em ~49/60: respiro de ≥ 0,5 rem nas duas */
 
   /* aliases usados pelo código legado */
   --texto: var(--marrom-texto);
@@ -72,7 +72,7 @@ body {
   display: flex;
   gap: 0.5rem;
   padding: 0 var(--pad-x) 1rem;
-  margin-top: calc(var(--onda-h) / -3);
+  margin-top: calc(var(--onda-h) * -0.18);
   background: transparent;
   flex-wrap: wrap;
 }
@@ -169,7 +169,20 @@ textarea { resize: vertical; min-height: 5rem; }
 /* ── Radio group ── */
 .radio-group { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
 .radio-opcao { display: flex; align-items: center; gap: 0.4rem; font-weight: normal; cursor: pointer; }
-.radio-opcao input[type='radio'] { width: auto; cursor: pointer; }
+.radio-opcao input[type='radio'] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  border: 2px solid #6b5744;
+  border-radius: 50%;
+  background: var(--branco);
+  cursor: pointer;
+}
+/* marcado: preenche de verde, com um miolo branco; o foco por teclado usa o contorno azul global (input:focus-visible) */
+.radio-opcao input[type='radio']:checked { border-color: var(--verde-acao); background: radial-gradient(circle, var(--branco) 0 22%, var(--verde-acao) 28%); }
 
 /* ── Campo com sufixo ── */
 .campo-sufixo { display: flex; gap: 0.5rem; align-items: center; }
@@ -273,10 +286,11 @@ tbody tr:last-child td { border-bottom: none; }
   margin-bottom: 1rem;
 }
 .previa-titulo { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--verde-confirm); }
+.icone-binoculo { color: var(--verde-acao); width: 1.5rem; height: 1.5rem; }
 .previa-aviso { font-size: 0.82rem; color: #3a6b3b; margin-bottom: 0.65rem; }
 .lista-previa { list-style: none; margin: 0; padding: 0; font-size: 0.9rem; }
-.lista-previa li { padding: 0.25rem 0; display: flex; justify-content: space-between; gap: 1rem; }
-.lista-previa .total-previa { border-top: 1px solid #a8d5a0; padding-top: 0.4rem; margin-top: 0.25rem; font-weight: 700; text-align: center; justify-content: center; }
+.lista-previa li { padding: 0.25rem 0; display: grid; grid-template-columns: minmax(0, 10.5rem) minmax(0, 1fr); gap: 1rem; }
+.lista-previa .total-previa { display: block; border-top: 1px solid #a8d5a0; padding-top: 0.4rem; margin-top: 0.25rem; font-weight: 700; text-align: center; }
 
 /* ── Badges ── */
 .badge { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.65rem; border-radius: 20px; font-size: 0.8rem; font-weight: 700; }
@@ -313,7 +327,8 @@ tbody tr:last-child td { border-bottom: none; }
 .plano-aprovado { background: var(--verde-claro); border: 1px solid #a8d5a0; border-radius: 10px; padding: 0.9rem 1rem; display: flex; align-items: center; gap: 0.5rem; color: var(--verde-confirm); font-weight: 700; margin-top: 0.75rem; }
 
 /* ── Registrar Vendas ── */
-.data-hoje { color: var(--verde-acao); font-size: 0.875rem; font-weight: 600; margin: 0.3rem 0 0; }
+.data-hoje { display: flex; align-items: center; gap: 0.4rem; color: var(--verde-acao); font-size: 0.875rem; font-weight: 600; margin: 0.3rem 0 0; }
+.icone-ok { color: var(--verde-acao); }
 .produtos-titulo { font-weight: 700; font-size: 1rem; margin: 1rem 0 0.5rem; }
 .venda-linha { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.65rem; }
 .venda-linha label { flex: 1; min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
@@ -376,8 +391,8 @@ tbody tr:last-child td { border-bottom: none; }
 .caixa-info .icone-info { margin-top: 0.1rem; }
 
 /* ── Rodapé ilustrado ── faixa de largura total no fim da página, no fluxo normal (empurra para baixo quando a página é curta). */
-.rodape { position: relative; margin-top: auto; overflow: hidden; pointer-events: none; }
-.rodape-onda { display: block; width: 100%; height: clamp(2.5rem, 6vw, 5rem); margin-bottom: -1px; }
+.rodape { --rodape-onda-h: clamp(2.5rem, 6vw, 5rem); position: relative; margin-top: auto; overflow: hidden; pointer-events: none; }
+.rodape-onda { display: block; width: 100%; height: var(--rodape-onda-h); margin-bottom: -1px; }
 .rodape-corpo { background: var(--creme-rodape); padding: 0 var(--pad-x); }
 .rodape-conteudo {
   display: grid;
@@ -387,12 +402,42 @@ tbody tr:last-child td { border-bottom: none; }
   min-height: 11rem;
   padding-bottom: 1.25rem;
 }
-.rodape-cesta { justify-self: start; width: clamp(10rem, 26vw, 19rem); height: auto; margin-top: -3.5rem; }
-.rodape-trigo { justify-self: end; width: clamp(5rem, 11vw, 8.5rem); height: auto; margin-top: -3.5rem; }
+/* as ilustrações sobem sobre a onda, mas no máximo 70% da altura dela: nunca passam do topo do rodapé (overflow: hidden) */
+.rodape-cesta { justify-self: start; width: clamp(10rem, 26vw, 19rem); height: auto; margin-top: calc(var(--rodape-onda-h) * -0.7); }
+.rodape-trigo { justify-self: end; width: clamp(5rem, 11vw, 8.5rem); height: auto; margin-top: calc(var(--rodape-onda-h) * -0.7); }
 .rodape-texto { margin: 0; padding-bottom: 0.5rem; text-align: center; font-size: 0.9rem; font-weight: 600; color: var(--marrom-escuro); }
+/* Telas estreitas: o texto vai em cima (duas linhas), e embaixo a cesta à esquerda e o trigo à direita, inteiros e proporcionais. */
 @media (max-width: 40rem) {
-  .rodape-conteudo { grid-template-columns: minmax(0, 1fr) auto; min-height: 6.5rem; }
-  .rodape-cesta { display: none; }
-  .rodape-texto { text-align: left; }
-  .rodape-trigo { width: 4.75rem; }
+  .rodape-conteudo {
+    grid-template-columns: minmax(0, 1fr) clamp(4.5rem, 26vw, 6.5rem);
+    grid-template-areas: 'texto texto' 'cesta trigo';
+    row-gap: 0.75rem;
+    min-height: 0;
+    padding-top: 0.5rem;
+  }
+  .rodape-texto { grid-area: texto; padding-bottom: 0; }
+  .rodape-nome, .rodape-slogan { display: block; }
+  .rodape-sep { display: none; }
+  .rodape-cesta { grid-area: cesta; width: 100%; max-width: 15rem; margin-top: 0; align-self: end; }
+  .rodape-trigo { grid-area: trigo; width: 100%; margin-top: 0; align-self: end; }
+}
+
+/* ── Catálogo: cartão "Novo produto" com fundo pêssego bem fraco (o mesmo tom das abas inativas); os campos continuam brancos. */
+form.cartao:has(.novo-produto-titulo) { background: var(--creme-aba); border-color: #E6CDB4; }
+
+/* ── Prever: linhas "rótulo à esquerda, opções à direita" (Efeito e Percentual) ── */
+.campo-linha { display: grid; grid-template-columns: 7rem minmax(0, 1fr); align-items: center; column-gap: 1rem; }
+.campo-linha > label:first-child { margin: 0; }
+.campo-linha > .erro-campo { grid-column: 2; }
+.campo-linha .campo-sufixo { gap: 0; justify-content: flex-start; }
+.campo-linha .campo-sufixo input:not([type='radio']):not([type='checkbox']) { flex: 0 0 6rem; width: 6rem; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.campo-linha .sufixo { align-self: stretch; display: flex; align-items: center; padding: 0 0.9rem; background: var(--creme-form); border: 1.5px solid var(--borda); border-left: 0; border-radius: 0 8px 8px 0; }
+.titulo-resultado { display: flex; align-items: center; gap: 0.5rem; }
+.titulo-resultado .icone-ok { flex-shrink: 0; }
+.plano-aprovado .icone-ok { color: var(--verde-confirm); }
+@media (max-width: 30rem) {
+  .campo-linha { grid-template-columns: 1fr; }
+  .campo-linha > label:first-child { margin-bottom: 0.3rem; }
+  .campo-linha > .erro-campo { grid-column: 1; }
+  .lista-previa li { grid-template-columns: minmax(0, 1fr) auto; }
 }

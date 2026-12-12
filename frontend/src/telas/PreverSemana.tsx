@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ErroDeApi, type BasePrevisao, type Previsao } from '../api';
 import { moeda } from '../formato';
-import { IconeGrafico } from '../icones';
+import { IconeBinoculo, IconeCheckCirculo, IconeGrafico } from '../icones';
 
 type Efeito = 'nenhum' | 'aumenta' | 'reduz';
 
@@ -171,7 +171,7 @@ export function PreverSemana({ irParaVendas }: Props) {
           </div>
         </div>
 
-        <div className="campo">
+        <div className="campo campo-linha">
           <label>Efeito</label>
           <div className="radio-group" role="radiogroup" aria-label="Efeito do evento">
             {(['nenhum', 'aumenta', 'reduz'] as Efeito[]).map((op) => (
@@ -189,7 +189,7 @@ export function PreverSemana({ irParaVendas }: Props) {
           </div>
         </div>
 
-        <div className="campo">
+        <div className="campo campo-linha">
           <label htmlFor="percentual">Percentual</label>
           <div className="campo-sufixo">
             <input
@@ -227,7 +227,7 @@ export function PreverSemana({ irParaVendas }: Props) {
       {previewAtiva && (
         <div className="previa-evento">
           <div className="previa-titulo">
-            <span aria-hidden="true">👓</span> Prévia do evento
+            <IconeBinoculo /> Prévia do evento
           </div>
           <p className="previa-aviso">
             A prévia supõe o mesmo efeito ({sinal}
@@ -329,7 +329,7 @@ export function PreverSemana({ irParaVendas }: Props) {
       {/* Bloco 4 — Resultado */}
       {previsao && (
         <div style={{ marginBottom: '1rem' }}>
-          <h3>Resultado da previsão</h3>
+          <h3 className="titulo-resultado"><IconeCheckCirculo />Resultado da previsão</h3>
 
           <div className="resultado-cabecalho">
             <span
@@ -429,7 +429,7 @@ export function PreverSemana({ irParaVendas }: Props) {
 
       {previsao?.status === 'aprovado' && (
         <div className="plano-aprovado" role="status">
-          <span aria-hidden="true">✓</span> Plano aprovado com sucesso!
+          <IconeCheckCirculo /> Plano aprovado com sucesso!
         </div>
       )}
     </section>

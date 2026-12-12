@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { hojeSaoPaulo } from '../formato';
-import { IconeAviso, IconeCalendario, IconeCalendarioTitulo } from '../icones';
+import { IconeAviso, IconeCalendario, IconeCalendarioTitulo, IconeCheckCirculo } from '../icones';
 import { useProdutos } from '../useCarregar';
 
 type Props = { irParaCatalogo: () => void };
@@ -94,6 +94,7 @@ export function RegistrarVendas({ irParaCatalogo }: Props) {
               <IconeCalendario />
             </div>
             <p className="data-hoje" id="legenda-data">
+              {data === hoje && <IconeCheckCirculo />}
               {data === hoje ? 'Data de hoje. Não aceitamos datas futuras.' : 'Não aceitamos datas futuras.'}
             </p>
           </div>
