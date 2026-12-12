@@ -30,23 +30,25 @@ alter table vendas add constraint vendas_produto_usuario_fk foreign key (produto
 create index vendas_usuario_data_idx on vendas (usuario_id, data);
 create index previsoes_usuario_idx on previsoes (usuario_id, criado_em desc);
 
--- Backfill: se já houver linhas em produtos, vendas ou previsoes, cria o padeiro de demonstração com um
--- senha_hash que nunca confere (compararSenha rejeita o formato antes de chegar ao scrypt) e atribui a ele
--- todas as linhas existentes. O e-mail precisa bater com DEMO_EMAIL de backend/db/seed.ts: o seed, com
--- DEMO_SENHA definida, faz upsert nesse mesmo e-mail e troca esse hash inválido pelo hash real.
+-- Conta de demonstração: reservada SEMPRE (banco novo ou com dados), com um senha_hash que nunca confere
+-- (compararSenha rejeita o formato antes de chegar ao scrypt). Assim ninguém consegue cadastrar o e-mail demo
+-- antes do seed e ficar com a conta que recebe os dados de demonstração. O e-mail precisa bater com DEMO_EMAIL
+-- de backend/db/seed.ts: o seed, com DEMO_SENHA definida, faz upsert nesse mesmo e-mail e troca este hash
+-- inválido pelo hash real; sem DEMO_SENHA, não altera nada.
+-- Backfill: se já houver linhas em produtos, vendas ou previsoes, atribui todas a essa conta.
 do $$
 declare
   demo_id int;
   ha_dados boolean;
 begin
+  insert into usuarios (email, senha_hash)
+  values ('demo@paocerto.app.br', 'senha-invalida-migration-003')
+  returning id into demo_id;
+
   select exists (select 1 from produtos) or exists (select 1 from vendas) or exists (select 1 from previsoes)
     into ha_dados;
 
   if ha_dados then
-    insert into usuarios (email, senha_hash)
-    values ('demo@paocerto.app.br', 'senha-invalida-migration-003')
-    returning id into demo_id;
-
     update produtos set usuario_id = demo_id where usuario_id is null;
     update vendas set usuario_id = demo_id where usuario_id is null;
     update previsoes set usuario_id = demo_id where usuario_id is null;

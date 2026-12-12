@@ -7,7 +7,7 @@ import { criarPool, lerDatabaseUrl } from './pool';
 
 const DIAS_DE_VENDAS = 45;
 
-// Precisa bater com o e-mail que a migration 003 usa no backfill (backend/db/migrations/003_usuarios.sql).
+// Precisa bater com o e-mail que a migration 003 reserva para a conta de demonstração (backend/db/migrations/003_usuarios.sql).
 export const DEMO_EMAIL = 'demo@paocerto.app.br';
 
 // Produtos fictícios. media = média de unidades por dia; fimDeSemana = multiplicador de sáb/dom.

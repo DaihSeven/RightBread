@@ -21,7 +21,8 @@ export async function limparTabelas(pool: pg.Pool): Promise<void> {
 }
 
 // usuarios fica fora de limparTabelas (a maioria dos testes nem sabe que a tabela existe); os testes de
-// autenticação chamam esta função também.
+// autenticação chamam esta função também. Ela apaga TAMBÉM a conta demo reservada pela migration 003 em
+// public.usuarios; por isso a reserva é conferida em tests/migration-usuarios.test.ts, num schema descartável.
 export async function limparUsuarios(pool: pg.Pool): Promise<void> {
   await pool.query('truncate usuarios restart identity cascade');
 }
