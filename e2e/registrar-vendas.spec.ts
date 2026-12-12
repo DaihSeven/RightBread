@@ -111,3 +111,17 @@ test('C2: erro ao carregar os produtos mostra mensagem e permite tentar de novo'
   await expect(page.getByLabel('Pão francês')).toBeVisible();
 });
 
+
+test('C2: a legenda da data diz "Data de hoje" só quando a data escolhida é hoje', async ({ page }) => {
+  await abrirRegistrarVendas(page);
+  await expect(page.getByText('Data de hoje. Não aceitamos datas futuras.', { exact: true })).toBeVisible();
+
+  await page.getByLabel('Data').fill(DATA);
+  await expect(page.getByText('Não aceitamos datas futuras.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Data de hoje.')).toBeHidden();
+});
+
+test('C2: a caixa de informação explica o campo em branco e o zero', async ({ page }) => {
+  await abrirRegistrarVendas(page);
+  await expect(page.getByText('Em branco = sem registro / 0 = venda com zero')).toBeVisible();
+});
