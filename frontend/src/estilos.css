@@ -290,6 +290,7 @@ tbody tr:last-child td { border-bottom: none; }
 .previa-aviso { font-size: 0.82rem; color: #3a6b3b; margin-bottom: 0.65rem; }
 .lista-previa { list-style: none; margin: 0; padding: 0; font-size: 0.9rem; }
 .lista-previa li { padding: 0.25rem 0; display: grid; grid-template-columns: minmax(0, 10.5rem) minmax(0, 1fr); gap: 1rem; }
+.lista-previa li > :first-child { min-width: 0; overflow-wrap: anywhere; }
 .lista-previa .total-previa { display: block; border-top: 1px solid #a8d5a0; padding-top: 0.4rem; margin-top: 0.25rem; font-weight: 700; text-align: center; }
 
 /* ── Badges ── */
