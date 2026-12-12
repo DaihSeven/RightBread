@@ -157,12 +157,13 @@ npm run dev
 
 ### Testes
 
-Os testes usam só o banco de `TEST_DATABASE_URL` e se recusam a rodar se ele for igual ao de `DATABASE_URL`. Eles apagam os dados desse banco.
+Os testes usam só o banco de `TEST_DATABASE_URL` e apagam os dados dele. Eles se recusam a rodar se o texto de `TEST_DATABASE_URL` for igual ao de `DATABASE_URL`, mas a comparação é só do texto: duas URLs diferentes (por exemplo, só num parâmetro como `channel_binding`) podem apontar para o mesmo banco. Confira que são bancos diferentes.
 
 O `npm test` não lê o arquivo `.env`. No Codespaces, onde as variáveis vêm dos secrets, basta:
 
 ```bash
 npm test
+npx playwright install --with-deps chromium
 npm run test:e2e
 npm run evals
 ```
@@ -177,7 +178,7 @@ node --env-file=.env node_modules/vitest/vitest.mjs run --config vitest.evals.co
 ```
 
 - Os testes de unidade e integração (`tests/`) usam um LLM falso, e os e2e (`e2e/`) simulam no navegador a resposta da previsão: nenhum dos dois gasta cota nem precisa de chave.
-- `npx playwright install chromium` baixa o navegador dos e2e, uma vez só.
+- `npx playwright install chromium` baixa o navegador dos e2e, uma vez só. No Codespaces, `--with-deps` instala também as bibliotecas do sistema que o navegador usa (o CI faz o mesmo).
 - As evals (`evals/`) incluem duas que chamam o provedor real. Sem a chave do LLM, essas duas são puladas na máquina local e reprovam no CI.
 - Com o banco de testes num servidor remoto (como o Neon), a suíte leva cerca de 13 minutos. O teste `infra: o resultado de uma tool é truncado em 500 caracteres no log` insere 168 linhas e pode passar do limite de 30 s. No CI, com o banco local, ele passa.
 
@@ -186,10 +187,10 @@ node --env-file=.env node_modules/vitest/vitest.mjs run --config vitest.evals.co
 ```bash
 npm ci --include=dev
 npm run build
-npm start
+npm run db:migrate && npm run db:seed && npm start
 ```
 
-`npm run build` gera o frontend em `frontend/dist`, e `npm start` sobe um único servidor que serve a API e o frontend. A plataforma de deploy usa `GET /health` para saber se o servidor e o banco estão de pé.
+`npm run build` gera o frontend em `frontend/dist`. A inicialização cria ou atualiza as tabelas, coloca os dados de exemplo se o banco estiver vazio e sobe um único servidor que serve a API e o frontend (seção 7.5 de [`docs/regras-do-produto.md`](docs/regras-do-produto.md)). A plataforma de deploy usa `GET /health` para saber se o servidor e o banco estão de pé.
 
 ## Custo por mês
 
@@ -215,8 +216,8 @@ Com o modelo gratuito, o custo por execução do agente é R$ 0: as linhas-resum
 
 ## Autoria
 
-| Pessoa | GitHub |
-| --- | --- |
-| Daiane | [DaihSeven](https://github.com/DaihSeven) |
-| A PREENCHER | A PREENCHER |
-| A PREENCHER | A PREENCHER |
+| Pessoa | GitHub | O que fez |
+| --- | --- | --- |
+| Daiane | [DaihSeven](https://github.com/DaihSeven) | A PREENCHER |
+| Reury Cardoso | [reury-cardoso](https://github.com/reury-cardoso) | Backend: números reais da previsão e `GET /previsao/base`, aprovação do plano, ajuste dos prompts e evals com o provedor real, `GET /health` e limite de uso, README |
+| A PREENCHER | A PREENCHER | A PREENCHER |
