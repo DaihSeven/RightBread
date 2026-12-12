@@ -59,6 +59,23 @@ export async function contarLinhas(pool: pg.Pool): Promise<{ produtos: number; v
   return { produtos: Number(rows[0]!.produtos), vendas: Number(rows[0]!.vendas) };
 }
 
+export type FotoDosDados = {
+  produtos: { id: number; nome: string; custo_unitario: string; preco_venda: string }[];
+  vendas: { produto_id: number; data: string; quantidade: number }[];
+};
+
+// Fotografa o CONTEÚDO de produtos e vendas em ordem estável, para provar que algo ficou intacto de verdade
+// (as contagens não pegam um update ou um delete seguido de insert). Compare antes e depois com toEqual.
+export async function fotografarDados(pool: pg.Pool): Promise<FotoDosDados> {
+  const { rows: produtos } = await pool.query<FotoDosDados['produtos'][number]>(
+    'select id, nome, custo_unitario::text as custo_unitario, preco_venda::text as preco_venda from produtos order by id',
+  );
+  const { rows: vendas } = await pool.query<FotoDosDados['vendas'][number]>(
+    'select produto_id, data::text as data, quantidade from vendas order by produto_id, data, quantidade',
+  );
+  return { produtos, vendas };
+}
+
 export async function contarPrevisoes(pool: pg.Pool): Promise<{ previsoes: number; itens: number }> {
   const { rows } = await pool.query<{ previsoes: string; itens: string }>(
     'select (select count(*) from previsoes) as previsoes, (select count(*) from previsao_itens) as itens',
