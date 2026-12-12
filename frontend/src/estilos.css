@@ -37,35 +37,43 @@ body {
   line-height: 1.5;
   color: var(--marrom-texto);
   background: var(--creme-fundo);
+  background: linear-gradient(180deg, var(--creme-painel) 0%, var(--creme-fundo) 45%, var(--creme-aba) 100%) fixed;
+  min-height: 100vh;
 }
 
 /* ── App shell ── */
-.app { max-width: 42rem; margin: 0 auto; }
+.app { max-width: 42rem; margin: 0 auto; background: var(--creme-painel); min-height: 100vh; box-shadow: 0 0 24px rgba(95, 48, 20, 0.08); }
 
-header {
-  background: var(--marrom-escuro);
-  padding: 1rem 1.25rem;
+/* Cabeçalho: faixa marrom com a base curva (SVG de onda inline, sem imagem). */
+.topo {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.9rem;
+  padding: 1.35rem 1.25rem 4rem;
+  background: linear-gradient(180deg, var(--marrom-escuro) 0%, var(--marrom-medio) 100%);
+  color: var(--creme-painel); /* a cor da onda (currentColor) é a do painel, para encostar sem emenda nas abas */
 }
-.logo-icone { width: 2.75rem; height: 2.75rem; flex-shrink: 0; }
-.logo-titulo { line-height: 1.25; }
-.logo-titulo h1 { margin: 0; color: #fff; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.01em; }
-.logo-titulo p  { margin: 0; color: rgba(255,255,255,0.75); font-size: 0.82rem; }
+.logo-icone { width: 5rem; height: 5rem; flex-shrink: 0; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35)); }
+.logo-titulo { line-height: 1.1; min-width: 0; }
+.logo-titulo h1 { margin: 0; color: #fff; font-size: clamp(2rem, 10vw, 2.9rem); font-weight: 900; letter-spacing: -0.02em; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3); }
+.logo-titulo p  { margin: 0.25rem 0 0; color: rgba(255, 255, 255, 0.9); font-size: 0.95rem; }
+.topo-onda { position: absolute; left: 0; right: 0; bottom: -1px; width: 100%; height: 3.2rem; display: block; }
 
-/* ── Tabs ── */
+/* ── Tabs ── (sobrepostas à curva do cabeçalho) */
 .abas {
+  position: relative;
+  z-index: 1;
   display: flex;
-  gap: 0.4rem;
-  padding: 0.65rem 1rem;
-  background: var(--creme-painel);
-  border-bottom: 1px solid var(--borda);
+  gap: 0.5rem;
+  padding: 0 1rem 0.9rem;
+  margin-top: -2.4rem;
+  background: transparent;
   flex-wrap: wrap;
 }
 .aba {
   flex: 1 1 auto;
-  padding: 0.45rem 0.75rem;
+  padding: 0.55rem 0.75rem;
   font: inherit;
   font-weight: 600;
   font-size: 0.875rem;
@@ -75,9 +83,16 @@ header {
   border-radius: 20px;
   cursor: pointer;
   text-align: center;
-  transition: background 0.15s;
+  box-shadow: 0 2px 5px rgba(95, 48, 20, 0.18);
+  transition: background 0.15s, box-shadow 0.15s, transform 0.15s;
 }
-.aba.ativa { background: var(--marrom-medio); color: #fff; border-color: var(--marrom-medio); }
+.aba.ativa {
+  background: var(--marrom-medio);
+  color: #fff;
+  border-color: var(--marrom-medio);
+  box-shadow: 0 5px 12px rgba(95, 48, 20, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transform: translateY(-1px);
+}
 
 /* ── Main panel ── */
 main {
@@ -261,8 +276,9 @@ tbody tr:last-child td { border-bottom: none; }
 
 /* ── Section header ── */
 .secao-cabecalho { margin-bottom: 1.25rem; }
-.secao-cabecalho h2 { font-size: 1.5rem; margin: 0 0 0.2rem; }
-.secao-cabecalho p { margin: 0; color: #6b5744; font-size: 0.9rem; }
+.secao-cabecalho h2 { font-size: 1.75rem; font-weight: 800; line-height: 1.2; margin: 0 0 0.3rem; gap: 0.6rem; overflow-wrap: anywhere; }
+.secao-cabecalho p { margin: 0; color: #6b5744; font-size: 0.95rem; }
+.icone-titulo { color: var(--marrom-medio); flex-shrink: 0; }
 
 /* ── Novo produto header ── */
 .novo-produto-titulo { display: flex; align-items: center; gap: 0.5rem; font-size: 1.05rem; font-weight: 700; color: var(--marrom-medio); margin-bottom: 0.85rem; }
