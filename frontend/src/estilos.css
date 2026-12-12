@@ -391,8 +391,8 @@ tbody tr:last-child td { border-bottom: none; }
 .caixa-info .icone-info { margin-top: 0.1rem; }
 
 /* ── Rodapé ilustrado ── faixa de largura total no fim da página, no fluxo normal (empurra para baixo quando a página é curta). */
-.rodape { position: relative; margin-top: auto; overflow: hidden; pointer-events: none; }
-.rodape-onda { display: block; width: 100%; height: clamp(2.5rem, 6vw, 5rem); margin-bottom: -1px; }
+.rodape { --rodape-onda-h: clamp(2.5rem, 6vw, 5rem); position: relative; margin-top: auto; overflow: hidden; pointer-events: none; }
+.rodape-onda { display: block; width: 100%; height: var(--rodape-onda-h); margin-bottom: -1px; }
 .rodape-corpo { background: var(--creme-rodape); padding: 0 var(--pad-x); }
 .rodape-conteudo {
   display: grid;
@@ -402,14 +402,24 @@ tbody tr:last-child td { border-bottom: none; }
   min-height: 11rem;
   padding-bottom: 1.25rem;
 }
-.rodape-cesta { justify-self: start; width: clamp(10rem, 26vw, 19rem); height: auto; margin-top: -3.5rem; }
-.rodape-trigo { justify-self: end; width: clamp(5rem, 11vw, 8.5rem); height: auto; margin-top: -3.5rem; }
+/* as ilustrações sobem sobre a onda, mas no máximo 70% da altura dela: nunca passam do topo do rodapé (overflow: hidden) */
+.rodape-cesta { justify-self: start; width: clamp(10rem, 26vw, 19rem); height: auto; margin-top: calc(var(--rodape-onda-h) * -0.7); }
+.rodape-trigo { justify-self: end; width: clamp(5rem, 11vw, 8.5rem); height: auto; margin-top: calc(var(--rodape-onda-h) * -0.7); }
 .rodape-texto { margin: 0; padding-bottom: 0.5rem; text-align: center; font-size: 0.9rem; font-weight: 600; color: var(--marrom-escuro); }
+/* Telas estreitas: o texto vai em cima (duas linhas), e embaixo a cesta à esquerda e o trigo à direita, inteiros e proporcionais. */
 @media (max-width: 40rem) {
-  .rodape-conteudo { grid-template-columns: minmax(0, 1fr) auto; min-height: 6.5rem; }
-  .rodape-cesta { display: none; }
-  .rodape-texto { text-align: left; }
-  .rodape-trigo { width: 4.75rem; }
+  .rodape-conteudo {
+    grid-template-columns: minmax(0, 1fr) clamp(4.5rem, 26vw, 6.5rem);
+    grid-template-areas: 'texto texto' 'cesta trigo';
+    row-gap: 0.75rem;
+    min-height: 0;
+    padding-top: 0.5rem;
+  }
+  .rodape-texto { grid-area: texto; padding-bottom: 0; }
+  .rodape-nome, .rodape-slogan { display: block; }
+  .rodape-sep { display: none; }
+  .rodape-cesta { grid-area: cesta; width: 100%; max-width: 15rem; margin-top: 0; align-self: end; }
+  .rodape-trigo { grid-area: trigo; width: 100%; margin-top: 0; align-self: end; }
 }
 
 /* ── Catálogo: cartão "Novo produto" com fundo pêssego bem fraco (o mesmo tom das abas inativas); os campos continuam brancos. */
