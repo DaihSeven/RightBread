@@ -1,11 +1,22 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 
 // Formato de erro da seção 7.3 de docs/regras-do-produto.md.
-export type CodigoErro = 'validacao' | 'historico_insuficiente' | 'nao_encontrado' | 'limite_de_uso' | 'servico_indisponivel';
+export type CodigoErro =
+  | 'validacao'
+  | 'historico_insuficiente'
+  | 'nao_autenticado'
+  | 'credenciais_invalidas'
+  | 'email_ja_cadastrado'
+  | 'nao_encontrado'
+  | 'limite_de_uso'
+  | 'servico_indisponivel';
 
 const STATUS: Record<CodigoErro, number> = {
   validacao: 422,
   historico_insuficiente: 422,
+  nao_autenticado: 401,
+  credenciais_invalidas: 401,
+  email_ja_cadastrado: 409,
   nao_encontrado: 404,
   limite_de_uso: 429,
   servico_indisponivel: 503,

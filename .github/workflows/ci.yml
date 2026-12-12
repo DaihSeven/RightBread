@@ -7,6 +7,8 @@ on:
 env:
   # Credencial do container Postgres efêmero do job (valor público e descartável, não é segredo).
   TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/paocerto_test
+  # Valor fixo de teste (seção 7.6): não protege dado real, só satisfaz o mínimo de 32 caracteres.
+  SESSION_SECRET: segredo-de-teste-do-ci-sem-nenhum-dado-real-32chars
 
 jobs:
   quality:
