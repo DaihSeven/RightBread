@@ -28,16 +28,16 @@ export function App() {
         </div>
         <svg className="topo-onda" viewBox="0 0 800 60" preserveAspectRatio="none" aria-hidden="true" focusable="false">
           <defs>
-            <linearGradient id="topo-onda-borda" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="56">
+            <linearGradient id="topo-onda-borda" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="30">
               <stop offset="0" stopColor="#68301A" />
               <stop offset="1" stopColor="#7B2D1B" />
             </linearGradient>
             <filter id="topo-onda-sombra" x="-5%" y="-20%" width="110%" height="170%">
-              <feDropShadow dx="0" dy="5" stdDeviation="5" floodColor="#C61F1C" floodOpacity="0.22" />
+              <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#C61F1C" floodOpacity="0.22" />
             </filter>
           </defs>
-          <path d="M0 42C150 2 330 -2 480 30 620 58 720 54 800 14V60H0z" fill="currentColor" />
-          <path d="M0 42C150 2 330 -2 480 30 620 58 720 54 800 14V0H0z" fill="url(#topo-onda-borda)" filter="url(#topo-onda-sombra)" />
+          <path d="M0 22C120 6 260 4 400 18 540 32 680 30 800 20V60H0z" fill="currentColor" />
+          <path d="M0 22C120 6 260 4 400 18 540 32 680 30 800 20V0H0z" fill="url(#topo-onda-borda)" filter="url(#topo-onda-sombra)" />
         </svg>
       </header>
       <nav role="tablist" aria-label="Seções" className="abas">
