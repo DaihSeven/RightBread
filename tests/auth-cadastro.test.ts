@@ -9,7 +9,8 @@ let app: ReturnType<typeof criarApp>;
 
 beforeEach(async () => {
   pool ??= poolDeTeste();
-  app = criarApp(pool);
+  // Limite folgado e explícito: o resultado não pode depender de RATE_LIMIT_AUTH_POR_15MIN do ambiente (C19 tem o seu).
+  app = criarApp(pool, { limiteAuthPor15Min: 1000 });
   await limparTabelas(pool);
   await limparUsuarios(pool);
 });
@@ -40,6 +41,16 @@ describe('POST /auth/cadastro', () => {
     expect(repetido.body.erro.codigo).toBe('email_ja_cadastrado');
     const { rows } = await pool.query<{ total: string }>('select count(*) as total from usuarios');
     expect(Number(rows[0]!.total)).toBe(1);
+  });
+
+  test('C14: e-mail com byte nulo responde 422 e nada é gravado', async () => {
+    const resposta = await request(app)
+      .post('/auth/cadastro')
+      .set('Content-Type', 'application/json')
+      .send(JSON.stringify({ email: 'a\u0000@x.com', senha: 'senha-valida-123' }));
+    expect(resposta.status).toBe(422);
+    const { rows } = await pool.query<{ total: string }>('select count(*) as total from usuarios');
+    expect(Number(rows[0]!.total)).toBe(0);
   });
 
   test('C14 (C8): 422 para e-mail inválido e senha fora de 8 a 128 caracteres, e nada é gravado', async () => {

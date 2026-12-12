@@ -35,10 +35,11 @@ export function rotasAuth(pool: pg.Pool): Router {
 
   rotas.post('/auth/login', async (req, res) => {
     const { email, senha } = validar(loginSchema, req.body);
-    const { rows } = await pool.query<LinhaUsuario>(
-      'select id, email, senha_hash from usuarios where lower(email) = $1',
-      [email],
-    );
+    // Byte nulo não vai para o SQL (o Postgres o rejeita com 22021, e isso viraria 503): pula a consulta e segue como
+    // e-mail inexistente, com a mesma conferência de hash. A senha não vai ao SQL, só ao scrypt.
+    const { rows } = email.includes('\u0000')
+      ? { rows: [] as LinhaUsuario[] }
+      : await pool.query<LinhaUsuario>('select id, email, senha_hash from usuarios where lower(email) = $1', [email]);
     const usuario = rows[0];
     // E-mail inexistente também gasta a conferência de um hash, para o tempo de resposta não revelar o caso (RN13).
     const confere = await compararSenha(senha, usuario?.senha_hash ?? (await hashFalso()));

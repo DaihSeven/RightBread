@@ -9,7 +9,8 @@ let app: ReturnType<typeof criarApp>;
 
 beforeEach(async () => {
   pool ??= poolDeTeste();
-  app = criarApp(pool);
+  // Limite folgado e explícito: o resultado não pode depender de RATE_LIMIT_AUTH_POR_15MIN do ambiente (C19 tem o seu).
+  app = criarApp(pool, { limiteAuthPor15Min: 1000 });
   await limparTabelas(pool);
   await limparUsuarios(pool);
   await request(app).post('/auth/cadastro').send({ email: 'ana@exemplo.com', senha: 'senha-correta-123' });
@@ -55,6 +56,23 @@ describe('POST /auth/login', () => {
       expect(resposta.body).toEqual(referencia.body);
     }
     expect(referencia.body.erro.mensagem).toBe('E-mail ou senha incorretos.');
+  });
+
+  test('C15: byte nulo no e-mail responde 401 com a mesma mensagem, nunca 503 nem 500', async () => {
+    const referencia = await request(app).post('/auth/login').send({ email: 'ana@exemplo.com', senha: 'senha-errada-123' });
+    const comNul = await request(app)
+      .post('/auth/login')
+      .set('Content-Type', 'application/json')
+      .send(JSON.stringify({ email: 'a\u0000@x.com', senha: 'senha-correta-123' }));
+    const senhaComNul = await request(app)
+      .post('/auth/login')
+      .set('Content-Type', 'application/json')
+      .send(JSON.stringify({ email: 'ana@exemplo.com', senha: 'senha\u0000correta' }));
+
+    for (const resposta of [comNul, senhaComNul]) {
+      expect(resposta.status).toBe(401);
+      expect(resposta.body).toEqual(referencia.body);
+    }
   });
 
   test('C15: campo ausente ou não textual responde 422 validacao', async () => {

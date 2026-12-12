@@ -157,7 +157,7 @@ describe('infra: migration 003_usuarios reserva a conta demo', () => {
     const banco = await criarBancoNovo();
     try {
       await aplicarMigracoes(banco.pool);
-      const app = criarApp(banco.pool);
+      const app = criarApp(banco.pool, { limiteAuthPor15Min: 1000 });
       for (const email of [DEMO_EMAIL, DEMO_EMAIL.toUpperCase(), 'Demo@PaoCerto.app.br']) {
         const resposta = await request(app).post('/auth/cadastro').send({ email, senha: 'senha-valida-123' });
         expect(resposta.status).toBe(409);
@@ -199,7 +199,7 @@ describe('infra: migration 003_usuarios reserva a conta demo', () => {
       expect(await compararSenha(senha, demo.senha_hash)).toBe(true);
       expect(await compararSenha(senha.trim(), demo.senha_hash)).toBe(false);
 
-      const login = await request(criarApp(banco.pool)).post('/auth/login').send({ email: DEMO_EMAIL, senha });
+      const login = await request(criarApp(banco.pool, { limiteAuthPor15Min: 1000 })).post('/auth/login').send({ email: DEMO_EMAIL, senha });
       expect(login.status).toBe(200);
     } finally {
       await banco.encerrar();

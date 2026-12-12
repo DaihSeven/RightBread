@@ -10,7 +10,8 @@ let app: ReturnType<typeof criarApp>;
 
 beforeEach(async () => {
   pool ??= poolDeTeste();
-  app = criarApp(pool);
+  // Limite folgado e explícito: o resultado não pode depender de RATE_LIMIT_AUTH_POR_15MIN do ambiente (C19 tem o seu).
+  app = criarApp(pool, { limiteAuthPor15Min: 1000 });
   await limparTabelas(pool);
   await limparUsuarios(pool);
 });
