@@ -107,7 +107,7 @@ Todos os comandos abaixo foram executados num clone limpo, em 11/12/2026.
 
 ### Pré-requisitos
 
-- Node 22 ou mais novo e npm.
+- Node 22.12 ou mais novo e npm (o Vite pede 22.12, e os scripts usam `--env-file-if-exists`).
 - Um banco PostgreSQL para desenvolvimento e outro, separado, para testes. No Neon, dois branches (por exemplo, `dev` e `test`).
 - Uma chave do Google AI Studio (Gemini). A chave do Groq é opcional (reserva): sem ela, deixe `LLM_FALLBACK_BASE_URL` vazia no `.env`.
 
@@ -134,7 +134,7 @@ Preencha o `.env`. Nunca versione esse arquivo. As variáveis são:
 | `LLM_MODEL`, `LLM_API_KEY`, `LLM_FALLBACK_MODEL`, `LLM_FALLBACK_API_KEY` | Sobrescritas opcionais do modelo e da chave |
 | `LLM_PROVIDER` | `fake` só em testes; vazio usa o provedor real |
 | `LLM_PRICE_IN_PER_1M`, `LLM_PRICE_OUT_PER_1M` | Preço por milhão de tokens, para o custo no log (padrão 0) |
-| `PORT` | Porta do servidor (padrão 3000) |
+| `PORT` | Porta do servidor (padrão 3000). No `npm run dev`, mantenha 3000: o frontend repassa a API para essa porta (`frontend/vite.config.ts`) |
 | `RATE_LIMIT_PREVISAO_POR_HORA` | Limite de previsões por hora por IP (padrão 10) |
 | `TRUST_PROXY` | Proxies confiáveis à frente do servidor (no Render, `1`) |
 | `SESSION_SECRET`, `SESSION_DIAS`, `RATE_LIMIT_AUTH_POR_15MIN`, `DEMO_SENHA` | Login (ainda não implementado) |
@@ -179,7 +179,7 @@ node --env-file=.env node_modules/vitest/vitest.mjs run --config vitest.evals.co
 
 - Os testes de unidade e integração (`tests/`) usam um LLM falso, e os e2e (`e2e/`) simulam no navegador a resposta da previsão: nenhum dos dois gasta cota nem precisa de chave.
 - `npx playwright install chromium` baixa o navegador dos e2e, uma vez só. No Codespaces, `--with-deps` instala também as bibliotecas do sistema que o navegador usa (o CI faz o mesmo).
-- As evals (`evals/`) incluem duas que chamam o provedor real. Sem a chave do LLM, essas duas são puladas na máquina local e reprovam no CI.
+- As evals (`evals/`) incluem duas que chamam o provedor real. Elas precisam de `LLM_BASE_URL` e `GEMINI_API_KEY` no ambiente (no Codespaces, as duas como secrets; o `npm run evals` não lê o `.env`). Sem essa configuração, as duas são puladas na máquina local e reprovam no CI.
 - Com o banco de testes num servidor remoto (como o Neon), a suíte leva cerca de 13 minutos. O teste `infra: o resultado de uma tool é truncado em 500 caracteres no log` insere 168 linhas e pode passar do limite de 30 s. No CI, com o banco local, ele passa.
 
 ### Produção
