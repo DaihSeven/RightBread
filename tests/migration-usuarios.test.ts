@@ -117,7 +117,7 @@ async function usuarioDemo(p: pg.Pool): Promise<{ id: number; senha_hash: string
 }
 
 describe('infra: migration 003_usuarios reserva a conta demo', () => {
-  test('num banco novo a migration cria a linha demo, com hash que nunca confere', async () => {
+  test('infra: num banco novo a migration cria a linha demo, com hash que nunca confere', async () => {
     const banco = await criarBancoNovo();
     try {
       await aplicarMigracoes(banco.pool);
@@ -130,7 +130,7 @@ describe('infra: migration 003_usuarios reserva a conta demo', () => {
     }
   });
 
-  test('com dados pré-existentes, o backfill atribui tudo à conta demo', async () => {
+  test('infra: com dados pré-existentes, o backfill atribui tudo à conta demo', async () => {
     const banco = await criarBancoNovo();
     try {
       await aplicarMigracoes(banco.pool, { ate: '002_previsoes.sql' });
@@ -152,7 +152,7 @@ describe('infra: migration 003_usuarios reserva a conta demo', () => {
     }
   });
 
-  test('POST /auth/cadastro com o e-mail demo (e com variação de maiúsculas) responde 409 email_ja_cadastrado', async () => {
+  test('C14: POST /auth/cadastro com o e-mail demo (e com variação de maiúsculas) responde 409 email_ja_cadastrado', async () => {
     const banco = await criarBancoNovo();
     try {
       await aplicarMigracoes(banco.pool);
@@ -169,7 +169,7 @@ describe('infra: migration 003_usuarios reserva a conta demo', () => {
     }
   });
 
-  test('o seed com DEMO_SENHA troca o hash da conta demo pelo hash real, sem criar outra conta', async () => {
+  test('infra: o seed com DEMO_SENHA troca o hash da conta demo pelo hash real, sem criar outra conta', async () => {
     const banco = await criarBancoNovo();
     try {
       await aplicarMigracoes(banco.pool);
@@ -187,7 +187,7 @@ describe('infra: migration 003_usuarios reserva a conta demo', () => {
     }
   });
 
-  test('o seed sem DEMO_SENHA (ausente ou em branco) não altera nada', async () => {
+  test('infra: o seed sem DEMO_SENHA (ausente ou em branco) não altera nada', async () => {
     const banco = await criarBancoNovo();
     try {
       await aplicarMigracoes(banco.pool);
