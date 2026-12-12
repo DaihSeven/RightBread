@@ -41,13 +41,13 @@ describe('módulo de sessão (JWT HS256, node:crypto)', () => {
     expect(verificarToken(token, env({ SESSION_SECRET: 'b'.repeat(32) }))).toBeNull();
   });
 
-  test('SESSION_SECRET ausente ou curta falha ao montar a configuração (nunca só no primeiro login)', () => {
+  test('infra: SESSION_SECRET ausente ou curta falha ao montar a configuração (nunca só no primeiro login)', () => {
     expect(() => validarConfiguracaoSessao({} as NodeJS.ProcessEnv)).toThrow();
     expect(() => validarConfiguracaoSessao({ SESSION_SECRET: 'curta' } as NodeJS.ProcessEnv)).toThrow();
     expect(() => validarConfiguracaoSessao(env())).not.toThrow();
   });
 
-  test('a mensagem de erro do segredo cita só o nome da variável, nunca o valor', () => {
+  test('infra: a mensagem de erro do segredo cita só o nome da variável, nunca o valor', () => {
     const valorSecreto = 'curta-mas-secreta'; // < 32 caracteres, então lerSegredo lança
     expect(valorSecreto.length).toBeLessThan(32);
     try {
@@ -59,12 +59,12 @@ describe('módulo de sessão (JWT HS256, node:crypto)', () => {
     }
   });
 
-  test('lerCookie lê o cookie certo entre vários e decodifica o valor', () => {
+  test('infra: lerCookie lê o cookie certo entre vários e decodifica o valor', () => {
     const req = { headers: { cookie: 'outro=x; sessao=abc%20def; mais=y' } } as unknown as Request;
     expect(lerCookie(req, 'sessao')).toBe('abc def');
   });
 
-  test('lerCookie devolve undefined sem cabeçalho de cookie ou sem o nome pedido', () => {
+  test('infra: lerCookie devolve undefined sem cabeçalho de cookie ou sem o nome pedido', () => {
     expect(lerCookie({ headers: {} } as unknown as Request, 'sessao')).toBeUndefined();
     expect(lerCookie({ headers: { cookie: 'outro=x' } } as unknown as Request, 'sessao')).toBeUndefined();
   });
