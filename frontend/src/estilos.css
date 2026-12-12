@@ -18,6 +18,12 @@
   --ambar: #FCEBC9;
   --dourado: #F7B328;
   --laranja: #C37423;
+  --petroleo: #0D3B4C; /* títulos de tela e de cartão; reaproveitável pela tela de login */
+  --topo-claro: #7B2D1B; /* tom avermelhado na borda da onda do cabeçalho */
+  --creme-rodape: #FBEFD6;
+  --largura: 60rem; /* largura do conteúdo (container centralizado) */
+  --pad-x: max(1rem, calc((100% - var(--largura)) / 2));
+  --onda-h: clamp(3.25rem, 6vw, 5.5rem);
 
   /* aliases usados pelo código legado */
   --texto: var(--marrom-texto);
@@ -37,37 +43,36 @@ body {
   line-height: 1.5;
   color: var(--marrom-texto);
   background: var(--creme-fundo);
-  background: linear-gradient(180deg, var(--creme-painel) 0%, var(--creme-fundo) 45%, var(--creme-aba) 100%) fixed;
+  background: linear-gradient(180deg, var(--creme-painel) 0%, var(--creme-fundo) 45%, var(--creme-aba) 100%);
   min-height: 100vh;
 }
 
-/* ── App shell ── */
-.app { max-width: 42rem; margin: 0 auto; background: var(--creme-painel); min-height: 100vh; box-shadow: 0 0 24px rgba(95, 48, 20, 0.08); }
+/* ── App shell ── cabeçalho e abas ocupam a janela toda; o conteúdo fica num container de até var(--largura). */
+.app { display: flex; flex-direction: column; min-height: 100vh; }
 
-/* Cabeçalho: faixa marrom com a base curva (SVG de onda inline, sem imagem). */
+/* Cabeçalho: faixa marrom de ponta a ponta, com a base curva (SVG de onda inline, sem imagem). */
 .topo {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  padding: 1.35rem 1.25rem 4rem;
-  background: linear-gradient(180deg, var(--marrom-escuro) 0%, var(--marrom-medio) 100%);
-  color: var(--creme-painel); /* a cor da onda (currentColor) é a do painel, para encostar sem emenda nas abas */
+  padding: clamp(1.5rem, 3.5vw, 2.5rem) var(--pad-x) calc(var(--onda-h) + 1.25rem);
+  /* chega a #68301A exatamente onde a onda começa; dali o SVG continua o degradê até o tom avermelhado */
+  background: linear-gradient(180deg, var(--marrom-escuro) 0%, var(--marrom-escuro) 45%, #68301A calc(100% - var(--onda-h)), #68301A 100%);
+  color: var(--creme-painel); /* a cor da onda (currentColor) é a do painel, para encostar sem emenda no fundo */
 }
-.logo-icone { width: 5rem; height: 5rem; flex-shrink: 0; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35)); }
+.topo-conteudo { display: flex; align-items: center; gap: clamp(0.9rem, 2.5vw, 1.5rem); padding-inline: 0.25rem; }
+.logo-icone { width: clamp(4.5rem, 9vw, 6rem); height: clamp(4.5rem, 9vw, 6rem); flex-shrink: 0; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35)); }
 .logo-titulo { line-height: 1.1; min-width: 0; }
-.logo-titulo h1 { margin: 0; color: #fff; font-size: clamp(2rem, 10vw, 2.9rem); font-weight: 900; letter-spacing: -0.02em; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3); }
-.logo-titulo p  { margin: 0.25rem 0 0; color: rgba(255, 255, 255, 0.9); font-size: 0.95rem; }
-.topo-onda { position: absolute; left: 0; right: 0; bottom: -1px; width: 100%; height: 3.2rem; display: block; }
+.logo-titulo h1 { margin: 0; color: #fff; font-size: clamp(2rem, 7vw, 3.4rem); font-weight: 900; letter-spacing: -0.02em; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3); }
+.logo-titulo p  { margin: 0.6rem 0 0; color: rgba(255, 255, 255, 0.92); font-size: clamp(0.95rem, 2vw, 1.15rem); }
+.topo-onda { position: absolute; left: 0; right: 0; bottom: -1px; width: 100%; height: var(--onda-h); display: block; overflow: visible; }
 
-/* ── Tabs ── (sobrepostas à curva do cabeçalho) */
+/* ── Tabs ── (sobrepõem só o terço de baixo da onda) */
 .abas {
   position: relative;
   z-index: 1;
   display: flex;
   gap: 0.5rem;
-  padding: 0 1rem 0.9rem;
-  margin-top: -2.4rem;
+  padding: 0 var(--pad-x) 1rem;
+  margin-top: calc(var(--onda-h) / -3);
   background: transparent;
   flex-wrap: wrap;
 }
@@ -94,16 +99,30 @@ body {
   transform: translateY(-1px);
 }
 
-/* ── Main panel ── */
+/* ── Main panel ── cartão centralizado de até var(--largura); em celular ocupa a largura toda, como antes. */
 main {
+  width: 100%;
+  max-width: var(--largura);
+  margin: 0 auto;
   padding: 1.25rem;
   background: var(--creme-painel);
   min-height: 60vh;
 }
+@media (min-width: 48rem) {
+  .topo-conteudo { padding-inline: 0; }
+  main {
+    margin: 0.5rem auto 2.5rem;
+    width: calc(100% - 2rem);
+    padding: 1.75rem 2rem;
+    border: 1px solid var(--borda);
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(95, 48, 20, 0.1);
+  }
+}
 
 /* ── Typography ── */
-h2 { margin: 0 0 0.3rem; font-size: 1.5rem; display: flex; align-items: center; gap: 0.5rem; }
-h3 { margin: 0 0 0.75rem; font-size: 1.05rem; color: var(--marrom-medio); }
+h2 { margin: 0 0 0.3rem; font-size: 1.5rem; display: flex; align-items: center; gap: 0.5rem; color: var(--petroleo); }
+h3 { margin: 0 0 0.75rem; font-size: 1.05rem; color: var(--petroleo); }
 .subtitulo { margin: 0 0 1.25rem; color: #6b5744; font-size: 0.9rem; }
 
 /* ── Cards ── */
@@ -117,7 +136,7 @@ h3 { margin: 0 0 0.75rem; font-size: 1.05rem; color: var(--marrom-medio); }
 
 /* ── Form fields ── */
 .campo { margin-bottom: 1rem; }
-label { display: block; font-weight: 600; margin-bottom: 0.3rem; color: var(--marrom-texto); font-size: 0.95rem; }
+label { display: block; font-weight: 600; margin-bottom: 0.3rem; color: var(--marrom-medio); font-size: 0.95rem; }
 
 input:not([type='radio']):not([type='checkbox']),
 select,
@@ -145,7 +164,7 @@ select:disabled { background: var(--creme-form); color: #999; cursor: not-allowe
 
 textarea { resize: vertical; min-height: 5rem; }
 .campo-textarea { position: relative; }
-.campo-textarea .contador { position: absolute; bottom: 0.4rem; right: 0.6rem; font-size: 0.75rem; color: #999; }
+.campo-textarea .contador { position: absolute; bottom: 0.4rem; right: 0.6rem; font-size: 0.75rem; color: #6b5744; }
 
 /* ── Radio group ── */
 .radio-group { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
@@ -165,7 +184,7 @@ button {
   border-radius: 8px;
   border: 1.5px solid var(--borda);
   background: var(--branco);
-  color: var(--marrom-texto);
+  color: var(--marrom-medio); /* botão secundário: marrom */
   cursor: pointer;
 }
 button.primario {
@@ -276,12 +295,12 @@ tbody tr:last-child td { border-bottom: none; }
 
 /* ── Section header ── */
 .secao-cabecalho { margin-bottom: 1.25rem; }
-.secao-cabecalho h2 { font-size: 1.75rem; font-weight: 800; line-height: 1.2; margin: 0 0 0.3rem; gap: 0.6rem; overflow-wrap: anywhere; }
+.secao-cabecalho h2 { font-size: 1.75rem; font-weight: 800; line-height: 1.2; margin: 0 0 0.3rem; gap: 0.6rem; overflow-wrap: anywhere; color: var(--petroleo); }
 .secao-cabecalho p { margin: 0; color: #6b5744; font-size: 0.95rem; }
 .icone-titulo { color: var(--marrom-medio); flex-shrink: 0; }
 
 /* ── Novo produto header ── */
-.novo-produto-titulo { display: flex; align-items: center; gap: 0.5rem; font-size: 1.05rem; font-weight: 700; color: var(--marrom-medio); margin-bottom: 0.85rem; }
+.novo-produto-titulo { display: flex; align-items: center; gap: 0.5rem; font-size: 1.05rem; font-weight: 700; color: var(--petroleo); margin-bottom: 0.85rem; }
 .icone { flex-shrink: 0; }
 .icone-mais { color: var(--laranja); } /* laranja só no ícone, nunca em texto (contraste < 4,5:1) */
 .icone-aviso { color: var(--vermelho); }
@@ -302,7 +321,7 @@ tbody tr:last-child td { border-bottom: none; }
 
 /* ── Bloco número ── */
 .bloco-numero { font-weight: 700; color: var(--marrom-medio); }
-.bloco-opcional { color: var(--laranja); font-weight: 600; font-size: 0.9rem; margin-left: 0.3rem; }
+.bloco-opcional { color: var(--marrom-medio); font-weight: 600; font-size: 0.9rem; margin-left: 0.3rem; }
 
 /* ── Catálogo: lista de produtos em cartões ── */
 .lista-produtos { list-style: none; margin: 0 0 1.25rem; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
@@ -355,3 +374,25 @@ tbody tr:last-child td { border-bottom: none; }
 .icone-calendario { position: absolute; right: 0.8rem; top: 50%; transform: translateY(-50%); color: var(--marrom-medio); pointer-events: none; }
 .campo-data input[type='date'] { appearance: none; -webkit-appearance: none; min-height: 2.75rem; }
 .caixa-info .icone-info { margin-top: 0.1rem; }
+
+/* ── Rodapé ilustrado ── faixa de largura total no fim da página, no fluxo normal (empurra para baixo quando a página é curta). */
+.rodape { position: relative; margin-top: auto; overflow: hidden; pointer-events: none; }
+.rodape-onda { display: block; width: 100%; height: clamp(2.5rem, 6vw, 5rem); margin-bottom: -1px; }
+.rodape-corpo { background: var(--creme-rodape); padding: 0 var(--pad-x); }
+.rodape-conteudo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 1rem;
+  min-height: 11rem;
+  padding-bottom: 1.25rem;
+}
+.rodape-cesta { justify-self: start; width: clamp(10rem, 26vw, 19rem); height: auto; margin-top: -3.5rem; }
+.rodape-trigo { justify-self: end; width: clamp(5rem, 11vw, 8.5rem); height: auto; margin-top: -3.5rem; }
+.rodape-texto { margin: 0; padding-bottom: 0.5rem; text-align: center; font-size: 0.9rem; font-weight: 600; color: var(--marrom-escuro); }
+@media (max-width: 40rem) {
+  .rodape-conteudo { grid-template-columns: minmax(0, 1fr) auto; min-height: 6.5rem; }
+  .rodape-cesta { display: none; }
+  .rodape-texto { text-align: left; }
+  .rodape-trigo { width: 4.75rem; }
+}
