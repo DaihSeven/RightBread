@@ -23,7 +23,7 @@
   --creme-rodape: #FBEFD6;
   --largura: 60rem; /* largura do conteúdo (container centralizado) */
   --pad-x: max(1rem, calc((100% - var(--largura)) / 2));
-  --onda-h: clamp(2.75rem, 5vw, 4.5rem); /* a curva desce até 28/60 da altura e as abas começam em 42/60: vão de ~0,23 × altura da onda (0,6 a 1 rem) */
+  --onda-h: clamp(2.75rem, 5vw, 4.5rem); /* curva marrom desce até ~28/60, a bege (2ª curva) até ~34/60 e as abas começam em ~49/60: respiro de ≥ 0,5 rem nas duas */
 
   /* aliases usados pelo código legado */
   --texto: var(--marrom-texto);
@@ -72,7 +72,7 @@ body {
   display: flex;
   gap: 0.5rem;
   padding: 0 var(--pad-x) 1rem;
-  margin-top: calc(var(--onda-h) * -0.3);
+  margin-top: calc(var(--onda-h) * -0.18);
   background: transparent;
   flex-wrap: wrap;
 }
