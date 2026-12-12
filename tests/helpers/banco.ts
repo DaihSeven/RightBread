@@ -20,6 +20,12 @@ export async function limparTabelas(pool: pg.Pool): Promise<void> {
   await pool.query('truncate previsao_itens, previsoes, vendas, produtos restart identity cascade');
 }
 
+// usuarios fica fora de limparTabelas (a maioria dos testes nem sabe que a tabela existe); os testes de
+// autenticação chamam esta função também.
+export async function limparUsuarios(pool: pg.Pool): Promise<void> {
+  await pool.query('truncate usuarios restart identity cascade');
+}
+
 export type NovoProduto = { nome?: string; custo_unitario?: number; preco_venda?: number };
 
 export async function criarProduto(pool: pg.Pool, produto: NovoProduto = {}): Promise<number> {
