@@ -32,15 +32,15 @@ node scripts/teste-tool-calling.mjs
 
 ## Acesso e isolamento por padeiro
 
-Regras do documento (RN13 a RN15, seção 5.0 e ADR 0005), que chegam ao código nos PRs de autenticação e isolamento; quem escrever código novo já as segue.
+Regras do documento (RN13 a RN15, seção 5.0 e ADR 0005), já implementadas; quem escrever código novo as segue.
 
-- Nenhuma consulta de dados de negócio sem filtro por padeiro (`usuario_id` no `where`).
-- O `usuarioId` vem só da sessão: nunca do corpo, da query, da URL nem do LLM. As tools do agente não têm esse parâmetro; o código o injeta por um contexto. O id de outro padeiro responde 404, como um id inexistente.
-- Senha, hash e `SESSION_SECRET` nunca aparecem em log, resposta, issue ou PR; o corpo de `/auth/*` não vai para log, nem em erro.
-- Testes e e2e de dados entram logados por um helper único que cria um padeiro novo por teste e devolve a sessão; testes de isolamento usam dois padeiros.
-- Evals: a eval 5 (`injection_via_tool`, C13) já existe, mas ainda sem `usuario_id`; o ajuste dela (segundo padeiro no banco, verificando isolamento) e a eval 8 (`isolamento_agente`, cliente fake) são planejados.
-- Com o login, o seed cria ou atualiza a conta de demonstração só se `DEMO_SENHA` estiver definida (hoje ele ainda só insere se `produtos` estiver vazia).
-- **Backend de login (`feat/auth-backend`):** `usuarios`, `usuario_id` (anulável) em `produtos`/`vendas`/`previsoes`, `backend/auth/` (senha, sessão, `exigirLogin`) e as rotas `/auth/*` já existem. `exigirLogin` ainda não está ligado em nenhuma rota de negócio, e `usuario_id` ainda não é preenchido por nenhuma delas (inclusive o seed de produtos) — isso é o PR de isolamento, que também aplica `not null` nas três colunas e troca `produtos_nome_uq` para `(usuario_id, lower(nome))`.
+- Nenhuma consulta de dados de negócio sem filtro por padeiro (`usuario_id` no `where`); todo insert grava o `usuario_id`. `usuario_id` é `not null` em `produtos`, `vendas` e `previsoes` (migration 004), e o nome do produto é único por padeiro (`produtos_nome_uq` em `(usuario_id, lower(nome))`).
+- Todas as rotas de negócio (`/produtos`, `/vendas`, `/previsao`, `/previsao/base`, `/previsoes/:id/aprovar`) usam `exigirLogin`; só `/health` e `/auth/*` são públicas. Rota nova de negócio nasce com `exigirLogin`.
+- O `usuarioId` vem só da sessão (`usuarioDaSessao(req)`): nunca do corpo, da query, da URL nem do LLM. As tools do agente não têm esse parâmetro; o código o injeta por `ContextoTool`. O id de outro padeiro responde 404, como um id inexistente. A V7 de `salvar_previsao` roda antes da V3.
+- Senha, hash e `SESSION_SECRET` nunca aparecem em log, resposta, issue ou PR; o corpo de `/auth/*` não vai para log, nem em erro. O log do agente tem `usuario_id` (número), nunca e-mail, senha ou token.
+- Testes e e2e de dados entram logados por um helper único (`criarPadeiroLogado` em `tests/helpers/auth.ts`; `e2e/helpers/auth.ts` nos e2e) que cria um padeiro novo por teste e devolve a sessão; testes de isolamento usam dois padeiros. Os helpers de inserção (`criarProduto`, `criarVenda`, `criarHistorico`) recebem o `usuarioId`.
+- Evals: a eval 5 (`injection_via_tool`, C13) ainda não cria um segundo padeiro; o ajuste dela (segundo padeiro no banco, verificando isolamento) e a eval 8 (`isolamento_agente`, cliente fake) são planejados.
+- Seed: `garantirContaDemo` roda primeiro (cria ou atualiza a conta só se `DEMO_SENHA` estiver definida); o catálogo vai para a conta de demonstração, e só se ela não tiver produtos. Conta nova nasce sem produtos.
 
 ## Estrutura
 
