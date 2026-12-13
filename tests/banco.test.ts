@@ -100,10 +100,15 @@ describe('migração e seed', () => {
   test('C17: sem a conta demo o seed não semeia nada (nunca grava produto sem dono)', async () => {
     await pool.query('delete from usuarios where lower(email) = lower($1)', [DEMO_EMAIL]);
     const aviso = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    // Com DEMO_SENHA no ambiente o seed recriaria a conta; o caso não pode depender do ambiente.
+    const tinhaSenha = 'DEMO_SENHA' in process.env;
+    const senhaOriginal = process.env.DEMO_SENHA;
+    delete process.env.DEMO_SENHA;
     try {
       expect(await semear(pool, '2026-12-05')).toBe(false);
       expect(await contarLinhas(pool)).toEqual({ produtos: 0, vendas: 0 });
     } finally {
+      if (tinhaSenha) process.env.DEMO_SENHA = senhaOriginal;
       aviso.mockRestore();
     }
   });
