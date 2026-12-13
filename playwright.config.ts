@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { defineConfig } from '@playwright/test';
 import { lerUrlDeTeste } from './tests/helpers/banco';
 
@@ -20,14 +21,15 @@ export default defineConfig({
       url: 'http://localhost:3000/produtos',
       // Limites altos: a suíte inteira roda de um só IP e não pode esbarrar no rate limit do POST /previsao nem no
       // de acesso (cada teste cria um padeiro pelo POST /auth/cadastro); o C19 da tela é simulado com page.route.
-      // SESSION_SECRET: a do ambiente (o CI injeta uma fixa de teste) ou, sem ela, um valor de teste, nunca real.
+      // SESSION_SECRET: a do ambiente (o CI injeta uma fixa de teste) ou, sem ela, um valor aleatório gerado a cada
+      // execução. Nenhum segredo fica versionado.
       env: {
         DATABASE_URL: urlDeTeste,
         LLM_PROVIDER: 'fake',
         PORT: '3000',
         RATE_LIMIT_PREVISAO_POR_HORA: '1000',
         RATE_LIMIT_AUTH_POR_15MIN: '1000',
-        SESSION_SECRET: process.env.SESSION_SECRET ?? 'segredo-de-teste-do-e2e-com-mais-de-32-caracteres',
+        SESSION_SECRET: process.env.SESSION_SECRET ?? randomBytes(32).toString('hex'),
       },
       reuseExistingServer: false,
       timeout: 60_000,
