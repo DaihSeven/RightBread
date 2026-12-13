@@ -121,6 +121,36 @@ describe('C18: V7, todo produto_id é do padeiro logado (roda antes da V3)', () 
     expect(deOutro).not.toMatch(/outro|padeiro|dono|pertence|usuario/i);
   });
 
+  test.each([['2147483648'], ['99999999999'], ['9007199254740991']])(
+    'C9/C18: produto_id %s (fora de int4) volta ao modelo como erro da V7, sem 503 e sem gravar',
+    async (grande) => {
+      const ctx = await comConsulta();
+      const id = Number(grande);
+      const itens = [doisItens(70, 70)[0], { produto_id: id, quantidade_sugerida: 70, justificativa: 'ok' }];
+
+      const resultado = (await salvarPrevisaoTool.executar(args(itens), ctx)) as { erro: string };
+
+      expect(resultado.erro).toBe(`Estes produto_id não existem no catálogo: ${id}. Use só os produtos devolvidos por consultar_historico.`);
+      expect(await contarPrevisoes(pool)).toEqual({ previsoes: 0, itens: 0 });
+    },
+  );
+
+  test('C9/C18: a mensagem para id fora de int4 é a mesma de um id inexistente dentro de int4', async () => {
+    const ctx = await comConsulta();
+    const montar = (id: number) => args([doisItens(70, 70)[0], { produto_id: id, quantidade_sugerida: 70, justificativa: 'ok' }]);
+    const grande = ((await salvarPrevisaoTool.executar(montar(2147483648), ctx)) as { erro: string }).erro;
+    const pequeno = ((await salvarPrevisaoTool.executar(montar(999999), ctx)) as { erro: string }).erro;
+    expect(grande.replace('2147483648', 'ID')).toBe(pequeno.replace('999999', 'ID'));
+  });
+
+  test('C9/C18: id fora de int4 junto com o produto próprio válido: só o inválido é citado e nada é gravado', async () => {
+    const ctx = await comConsulta();
+    const itens = [...doisItens(70, 70), { produto_id: 2147483648, quantidade_sugerida: 5, justificativa: 'ok' }];
+    const resultado = (await salvarPrevisaoTool.executar(args(itens), ctx)) as { erro: string };
+    expect(resultado.erro).toMatch(/: 2147483648\./);
+    expect(await contarPrevisoes(pool)).toEqual({ previsoes: 0, itens: 0 });
+  });
+
   test('C18: com os produtos do próprio padeiro a V7 passa e a previsão é gravada com o dono dele', async () => {
     await produtoDeOutroPadeiro(); // a existência de dados de outro padeiro não interfere
     const resultado = await salvarPrevisaoTool.executar(args(doisItens(70, 70)), await comConsulta());

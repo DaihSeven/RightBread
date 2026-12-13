@@ -40,13 +40,21 @@ const pct = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(1).replace('.', ',')}
 
 // V7 (seção 6.3, RN15): todo produto_id é do padeiro logado. Roda antes da V3. A mensagem é a mesma para um id que
 // não existe e para um de outro padeiro, para não revelar que o id existe nem de quem é.
+const INT4_MAX = 2_147_483_647;
+
 async function validarDono(dados: Entrada, contexto: ContextoTool): Promise<string | null> {
   const ids = [...new Set(dados.itens.map((i) => i.produto_id))];
-  const { rows } = await contexto.pool.query<{ id: number }>(
-    'select id from produtos where usuario_id = $1 and id = any($2::int[])',
-    [contexto.usuarioId, ids],
-  );
-  const proprios = new Set(rows.map((r) => r.id));
+  // Só ids representáveis em int4 vão ao banco: o cast `::int[]` lançaria com um id maior (e viraria 503). Os demais
+  // não existem em nenhum catálogo e contam como inexistentes, com a mesma mensagem.
+  const consultaveis = ids.filter((id) => id >= 1 && id <= INT4_MAX);
+  const proprios = new Set<number>();
+  if (consultaveis.length > 0) {
+    const { rows } = await contexto.pool.query<{ id: number }>(
+      'select id from produtos where usuario_id = $1 and id = any($2::int[])',
+      [contexto.usuarioId, consultaveis],
+    );
+    for (const r of rows) proprios.add(r.id);
+  }
   const invalidos = ids.filter((id) => !proprios.has(id));
   if (invalidos.length === 0) return null;
   return `Estes produto_id não existem no catálogo: ${invalidos.join(', ')}. Use só os produtos devolvidos por consultar_historico.`;
