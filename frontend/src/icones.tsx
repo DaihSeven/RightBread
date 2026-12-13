@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 // Ícones decorativos compartilhados (SVG inline próprio, sem biblioteca e sem imagem).
 // Todos são escondidos dos leitores de tela (aria-hidden); o sentido vem do texto ao lado.
 
@@ -83,5 +85,80 @@ export function IconeTrigo({ className = 'logo-icone' }: { className?: string })
       <ellipse cx="46.6" cy="9.8" rx="3.1" ry="7.6" transform="rotate(28.4 46.6 9.8)" />
       </g>
     </svg>
+  );
+}
+
+// ── Tela de acesso (seção 5.0) ── ícones de traço em currentColor, no tom do texto ao lado.
+function Traco({ className, tamanho, children }: Required<Props> & { children: ReactNode }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      width={tamanho}
+      height={tamanho}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {children}
+    </svg>
+  );
+}
+
+export function IconeEnvelope({ className = 'icone icone-rotulo', tamanho = 20 }: Props) {
+  return (
+    <Traco className={className} tamanho={tamanho}>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m3.5 6.5 8.5 7 8.5-7" />
+    </Traco>
+  );
+}
+
+export function IconeCadeado({ className = 'icone icone-rotulo', tamanho = 20 }: Props) {
+  return (
+    <Traco className={className} tamanho={tamanho}>
+      <rect x="4.5" y="10.5" width="15" height="10" rx="2" />
+      <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2" />
+    </Traco>
+  );
+}
+
+// Olho aberto (senha oculta: clicar mostra) e olho cortado (senha visível: clicar oculta).
+export function IconeOlho({ className = 'icone', tamanho = 20, cortado = false }: Props & { cortado?: boolean }) {
+  return (
+    <Traco className={className} tamanho={tamanho}>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+      {cortado && <path d="M4 4l16 16" />}
+    </Traco>
+  );
+}
+
+export function IconeEntrar({ className = 'icone', tamanho = 20 }: Props) {
+  return (
+    <Traco className={className} tamanho={tamanho}>
+      <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M3 12h11M10 8l4 4-4 4" />
+    </Traco>
+  );
+}
+
+export function IconeNovaConta({ className = 'icone', tamanho = 20 }: Props) {
+  return (
+    <Traco className={className} tamanho={tamanho}>
+      <circle cx="9.5" cy="8" r="3.5" />
+      <path d="M3 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M19 8v6M16 11h6" />
+    </Traco>
+  );
+}
+
+export function IconeSair({ className = 'icone', tamanho = 18 }: Props) {
+  return (
+    <Traco className={className} tamanho={tamanho}>
+      <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M10 12h11M17 8l4 4-4 4" />
+    </Traco>
   );
 }
