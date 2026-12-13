@@ -16,6 +16,11 @@ type Credenciais = { email: string; senha: string };
 type ErrosCampo = { email?: string; senha?: string };
 type ErroGeral = { mensagem: string; podeTentarDeNovo: boolean };
 
+const SENHA_MIN = 8;
+const SENHA_MAX = 128;
+// Formato básico (algo@dominio.ext, sem espaços); a validação de verdade é a do servidor.
+const EMAIL_BASICO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const TEXTOS: Record<Modo, { aba: string; titulo: string; frase: string; botao: string; enviando: string }> = {
   entrar: {
     aba: 'Entrar',
@@ -48,7 +53,8 @@ type Props = {
 };
 
 // Tela de acesso (seção 5.0): Entrar e Criar conta, alternadas por abas ou pelo botão secundário.
-// Os erros vêm do servidor; no cliente só se confere campo vazio.
+// Os erros vêm do servidor, que é quem decide. No cliente só se confere campo vazio, o formato básico do e-mail e,
+// ao criar conta, o tamanho da senha (8 a 128, RN13). Ao entrar a senha não é conferida: a resposta é sempre a genérica.
 export function Acesso({ aviso, aoEntrar }: Props) {
   const [modo, setModo] = useState<Modo>('entrar');
   const [email, setEmail] = useState('');
@@ -107,7 +113,11 @@ export function Acesso({ aviso, aoEntrar }: Props) {
     const credenciais = { email: email.trim(), senha };
     const vazios: ErrosCampo = {};
     if (!credenciais.email) vazios.email = 'Informe o e-mail.';
+    else if (!EMAIL_BASICO.test(credenciais.email)) vazios.email = 'Informe um e-mail válido.';
     if (!credenciais.senha) vazios.senha = 'Informe a senha.';
+    else if (modo === 'criar' && (credenciais.senha.length < SENHA_MIN || credenciais.senha.length > SENHA_MAX)) {
+      vazios.senha = `A senha deve ter de ${SENHA_MIN} a ${SENHA_MAX} caracteres.`;
+    }
     if (vazios.email || vazios.senha) {
       setErrosCampo(vazios);
       setErroGeral(null);
@@ -225,7 +235,7 @@ export function Acesso({ aviso, aoEntrar }: Props) {
                 </div>
                 {modo === 'criar' && (
                   <p id="dica-senha" className="dica-senha">
-                    8 a 128 caracteres
+                    {SENHA_MIN} a {SENHA_MAX} caracteres
                   </p>
                 )}
                 {errosCampo.senha && (
