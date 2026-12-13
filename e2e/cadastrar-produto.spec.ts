@@ -1,10 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { criarProduto, limparTabelas, poolDeTeste } from '../tests/helpers/banco';
+import { criarProduto, limparTabelas, limparUsuarios, poolDeTeste } from '../tests/helpers/banco';
+import { entrarComoPadeiroNovo } from './helpers/auth';
 
 const pool = poolDeTeste();
 
-test.beforeEach(async () => {
+test.beforeEach(async ({ page }) => {
   await limparTabelas(pool);
+  await limparUsuarios(pool);
+  await entrarComoPadeiroNovo(page);
 });
 
 test.afterAll(async () => {

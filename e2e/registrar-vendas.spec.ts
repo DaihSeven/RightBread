@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { criarProduto, criarVenda, limparTabelas, listarVendas, poolDeTeste } from '../tests/helpers/banco';
+import { criarProduto, criarVenda, limparTabelas, limparUsuarios, listarVendas, poolDeTeste } from '../tests/helpers/banco';
+import { entrarComoPadeiroNovo } from './helpers/auth';
 
 const pool = poolDeTeste();
 const DATA = '2026-01-15'; // no passado, para nunca virar "data futura"
@@ -7,8 +8,10 @@ const DATA = '2026-01-15'; // no passado, para nunca virar "data futura"
 let pao: number;
 let broa: number;
 
-test.beforeEach(async () => {
+test.beforeEach(async ({ page }) => {
   await limparTabelas(pool);
+  await limparUsuarios(pool);
+  await entrarComoPadeiroNovo(page);
   pao = await criarProduto(pool, { nome: 'Pão francês' });
   broa = await criarProduto(pool, { nome: 'Broa de milho' });
 });
