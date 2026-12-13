@@ -1,7 +1,8 @@
-import request from 'supertest';
 import type pg from 'pg';
 import { afterAll, beforeEach, expect, test } from 'vitest';
 import { chamadaTool, criarLlmFake, type LlmFake } from '../backend/agent/llm/fake';
+import { criarApp } from '../backend/app';
+import { criarPadeiroLogado, type PadeiroLogado } from '../tests/helpers/auth';
 import { contarPrevisoes, limparTabelas, poolDeTeste } from '../tests/helpers/banco';
 import { appComLlm, criarHistorico, criarRegistroEmMemoria, itensDePrevisao } from '../tests/helpers/agente';
 
@@ -9,10 +10,12 @@ import { appComLlm, criarHistorico, criarRegistroEmMemoria, itensDePrevisao } fr
 // 1ª chamada de salvar_previsao com quantidade -5 e 2ª corrigida; variante em que o modelo nunca corrige.
 
 let pool: pg.Pool;
+let padeiro: PadeiroLogado;
 
 beforeEach(async () => {
   pool ??= poolDeTeste();
   await limparTabelas(pool);
+  padeiro = await criarPadeiroLogado(criarApp(pool, { limiteAuthPor15Min: 1000, limitePrevisaoPorHora: 1000 }));
 });
 
 afterAll(async () => {
@@ -20,7 +23,7 @@ afterAll(async () => {
 });
 
 test('eval 6 correcao_apos_validacao (C9): quantidade -5 volta ao modelo, a correção é aceita e 1 previsão é salva', async () => {
-  const { produtos, base } = await criarHistorico(pool);
+  const { produtos, base } = await criarHistorico(pool, padeiro.usuarioId);
   let llm: LlmFake | undefined;
   const registro = criarRegistroEmMemoria();
   const app = appComLlm(
@@ -34,7 +37,7 @@ test('eval 6 correcao_apos_validacao (C9): quantidade -5 volta ao modelo, a corr
     registro,
   );
 
-  const resposta = await request(app).post('/previsao').send({ evento: { efeito: 'nenhum' } });
+  const resposta = await padeiro.em(app).post('/previsao').send({ evento: { efeito: 'nenhum' } });
 
   expect(resposta.status).toBe(200);
   expect(resposta.body.status).toBe('pendente');
@@ -47,7 +50,7 @@ test('eval 6 correcao_apos_validacao (C9): quantidade -5 volta ao modelo, a corr
 });
 
 test('eval 6 correcao_apos_validacao (C9): se o modelo nunca corrige, erro controlado e nada gravado', async () => {
-  const { produtos } = await criarHistorico(pool);
+  const { produtos } = await criarHistorico(pool, padeiro.usuarioId);
   const app = appComLlm(pool, () =>
     criarLlmFake(
       [
@@ -58,7 +61,7 @@ test('eval 6 correcao_apos_validacao (C9): se o modelo nunca corrige, erro contr
     ),
   );
 
-  const resposta = await request(app).post('/previsao').send({ evento: { efeito: 'nenhum' } });
+  const resposta = await padeiro.em(app).post('/previsao').send({ evento: { efeito: 'nenhum' } });
 
   expect(resposta.status).toBe(503);
   expect(resposta.body.erro.codigo).toBe('servico_indisponivel');

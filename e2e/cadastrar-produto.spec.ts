@@ -3,11 +3,12 @@ import { criarProduto, limparTabelas, limparUsuarios, poolDeTeste } from '../tes
 import { entrarComoPadeiroNovo } from './helpers/auth';
 
 const pool = poolDeTeste();
+let usuarioId: number;
 
 test.beforeEach(async ({ page }) => {
   await limparTabelas(pool);
   await limparUsuarios(pool);
-  await entrarComoPadeiroNovo(page);
+  ({ usuarioId } = await entrarComoPadeiroNovo(page));
 });
 
 test.afterAll(async () => {
@@ -55,7 +56,7 @@ test('C8: erros de validação aparecem junto de cada campo e nada é gravado', 
 });
 
 test('C8: nome repetido (outra caixa) mostra o erro do servidor junto do campo Nome', async ({ page }) => {
-  await criarProduto(pool, { nome: 'Pão francês' });
+  await criarProduto(pool, usuarioId, { nome: 'Pão francês' });
   await page.goto('/');
   await expect(page.getByRole('listitem').filter({ hasText: 'Pão francês' })).toBeVisible();
 

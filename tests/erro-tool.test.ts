@@ -1,22 +1,25 @@
-import request from 'supertest';
 import type pg from 'pg';
 import { afterAll, beforeEach, describe, expect, test } from 'vitest';
 import { MENSAGEM_ERRO_INFRA } from '../backend/agent/loop';
 import { chamadaTool, criarLlmFake, type LlmFake } from '../backend/agent/llm/fake';
 import { appComLlm, criarHistorico, criarRegistroEmMemoria, itensDePrevisao, type ProdutoDeTeste } from './helpers/agente';
+import { criarApp } from '../backend/app';
+import { criarPadeiroLogado, type PadeiroLogado } from './helpers/auth';
 import { contarPrevisoes, limparTabelas, poolComFalha, poolDeTeste } from './helpers/banco';
 
 // C11: falha de infraestrutura (banco) na consulta ou na gravação => registra em log, responde 503 com
 // "Não foi possível salvar a previsão. Tente novamente." e continua atendendo requisições.
 
 let pool: pg.Pool;
+let padeiro: PadeiroLogado;
 let produtos: ProdutoDeTeste[];
 let base: number;
 
 beforeEach(async () => {
   pool ??= poolDeTeste();
   await limparTabelas(pool);
-  ({ produtos, base } = await criarHistorico(pool));
+  padeiro = await criarPadeiroLogado(criarApp(pool, { limiteAuthPor15Min: 1000 }));
+  ({ produtos, base } = await criarHistorico(pool, padeiro.usuarioId));
 });
 
 afterAll(async () => {
@@ -35,7 +38,7 @@ function montar(falha: (sql: string) => boolean) {
   return { app, registro, llm: () => llm! };
 }
 
-const pedir = (app: ReturnType<typeof appComLlm>) => request(app).post('/previsao').send({ evento: { efeito: 'nenhum' } });
+const pedir = (app: ReturnType<typeof appComLlm>) => padeiro.em(app).post('/previsao').send({ evento: { efeito: 'nenhum' } });
 
 describe('C11: erro de infraestrutura', () => {
   test('C11: banco falha na consulta do histórico: 503 com a mensagem controlada, log e nada gravado', async () => {
@@ -99,7 +102,7 @@ describe('C11: erro de infraestrutura', () => {
     );
 
     expect((await pedir(app)).status).toBe(503);
-    expect((await request(app).get('/produtos')).status).toBe(200);
+    expect((await padeiro.em(app).get('/produtos')).status).toBe(200);
 
     falhando = false;
     const sucesso = await pedir(app);

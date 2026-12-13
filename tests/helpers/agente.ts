@@ -30,6 +30,7 @@ export type ProdutoDeTeste = { id: number; nome: string };
 // Com quantidade constante, a base da semana (RN4) é 7 × quantidadePorDia para cada produto.
 export async function criarHistorico(
   pool: pg.Pool,
+  usuarioId: number,
   opcoes: { dias?: number; quantidadePorDia?: number; nomes?: string[] } = {},
 ): Promise<{ produtos: ProdutoDeTeste[]; base: number }> {
   const dias = opcoes.dias ?? 14;
@@ -37,11 +38,11 @@ export async function criarHistorico(
   const nomes = opcoes.nomes ?? ['Pão francês', 'Bolo de cenoura'];
   const produtos: ProdutoDeTeste[] = [];
   for (const nome of nomes) {
-    produtos.push({ id: await criarProduto(pool, { nome, custo_unitario: 0.5, preco_venda: 1.5 }), nome });
+    produtos.push({ id: await criarProduto(pool, usuarioId, { nome, custo_unitario: 0.5, preco_venda: 1.5 }), nome });
   }
   for (let i = 0; i < dias; i += 1) {
     for (const produto of produtos) {
-      await criarVenda(pool, { produto_id: produto.id, data: somarDias(HOJE, -i), quantidade });
+      await criarVenda(pool, usuarioId, { produto_id: produto.id, data: somarDias(HOJE, -i), quantidade });
     }
   }
   return { produtos, base: 7 * quantidade };

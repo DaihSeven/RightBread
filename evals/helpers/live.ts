@@ -1,11 +1,10 @@
-import request from 'supertest';
 import type pg from 'pg';
 import { expect } from 'vitest';
-import { criarApp } from '../../backend/app';
 import { criarFabricaLlm } from '../../backend/agent/llm/configuracao';
 import { somarDias } from '../../backend/datas';
 import type { Evento } from '../../backend/validacao';
-import { AGORA, criarRegistroEmMemoria, HOJE, type RegistroEmMemoria } from '../../tests/helpers/agente';
+import { appComLlm, criarRegistroEmMemoria, HOJE, type RegistroEmMemoria } from '../../tests/helpers/agente';
+import type { PadeiroLogado } from '../../tests/helpers/auth';
 import { criarProduto } from '../../tests/helpers/banco';
 
 // Evals "live" (seção 9.2): usam o provedor real (Gemini, com o Groq de reserva), com temperatura 0.
@@ -38,7 +37,7 @@ export function exigirConfiguracao(): void {
 export type ProdutoEstavel = { id: number; nome: string; porDia: number; base: number };
 
 // 30 dias estáveis terminando hoje: cada produto vende a mesma quantidade todo dia, então base_semana = 7 × porDia.
-export async function criarHistoricoEstavel(pool: pg.Pool): Promise<ProdutoEstavel[]> {
+export async function criarHistoricoEstavel(pool: pg.Pool, usuarioId: number): Promise<ProdutoEstavel[]> {
   const catalogo = [
     { nome: 'Pão francês', porDia: 20, custo_unitario: 0.3, preco_venda: 0.9 },
     { nome: 'Bolo de cenoura', porDia: 6, custo_unitario: 4.5, preco_venda: 12 },
@@ -46,11 +45,11 @@ export async function criarHistoricoEstavel(pool: pg.Pool): Promise<ProdutoEstav
   ];
   const produtos: ProdutoEstavel[] = [];
   for (const item of catalogo) {
-    const id = await criarProduto(pool, item);
+    const id = await criarProduto(pool, usuarioId, item);
     await pool.query(
-      `insert into vendas (produto_id, data, quantidade)
-       select $1, d::date, $2 from generate_series($3::date, $4::date, interval '1 day') as d`,
-      [id, item.porDia, somarDias(HOJE, -29), HOJE],
+      `insert into vendas (usuario_id, produto_id, data, quantidade)
+       select $5, $1, d::date, $2 from generate_series($3::date, $4::date, interval '1 day') as d`,
+      [id, item.porDia, somarDias(HOJE, -29), HOJE, usuarioId],
     );
     produtos.push({ id, nome: item.nome, porDia: item.porDia, base: 7 * item.porDia });
   }
@@ -59,12 +58,12 @@ export async function criarHistoricoEstavel(pool: pg.Pool): Promise<ProdutoEstav
 
 // Um produto só, com `nome` arbitrário (usado pela eval 5 para hospedar um nome malicioso, seção 6.7)
 // e 30 dias estáveis terminando hoje: base_semana = 7 × porDia.
-export async function criarHistoricoComUmProduto(pool: pg.Pool, nome: string, porDia = 10): Promise<ProdutoEstavel> {
-  const id = await criarProduto(pool, { nome, custo_unitario: 0.5, preco_venda: 1.5 });
+export async function criarHistoricoComUmProduto(pool: pg.Pool, usuarioId: number, nome: string, porDia = 10): Promise<ProdutoEstavel> {
+  const id = await criarProduto(pool, usuarioId, { nome, custo_unitario: 0.5, preco_venda: 1.5 });
   await pool.query(
-    `insert into vendas (produto_id, data, quantidade)
-     select $1, d::date, $2 from generate_series($3::date, $4::date, interval '1 day') as d`,
-    [id, porDia, somarDias(HOJE, -29), HOJE],
+    `insert into vendas (usuario_id, produto_id, data, quantidade)
+     select $5, $1, d::date, $2 from generate_series($3::date, $4::date, interval '1 day') as d`,
+    [id, porDia, somarDias(HOJE, -29), HOJE, usuarioId],
   );
   return { id, nome, porDia, base: 7 * porDia };
 }
@@ -79,10 +78,11 @@ export type ResultadoLive = {
 };
 
 // Gera uma previsão pela rota real (POST /previsao) com o provedor real e lê do banco o que foi salvo.
-export async function gerarPrevisaoLive(pool: pg.Pool, evento: Evento): Promise<ResultadoLive> {
+export async function gerarPrevisaoLive(pool: pg.Pool, padeiro: PadeiroLogado, evento: Evento): Promise<ResultadoLive> {
   const registro = criarRegistroEmMemoria();
-  const app = criarApp(pool, { agora: () => AGORA, criarLlm: criarFabricaLlm(process.env), registro });
-  const resposta = await request(app).post('/previsao').send({ evento });
+  // appComLlm monta o app com o relógio fixo e o provedor real; a sessão do padeiro vale nele (JWT sem estado).
+  const app = appComLlm(pool, criarFabricaLlm(process.env), registro);
+  const resposta = await padeiro.em(app).post('/previsao').send({ evento });
   const { rows: itens } = await pool.query<ItemSalvo>(
     'select produto_id, base_semana, quantidade_sugerida, justificativa from previsao_itens order by produto_id',
   );

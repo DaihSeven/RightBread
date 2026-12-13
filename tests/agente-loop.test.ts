@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import request from 'supertest';
 import type pg from 'pg';
 import { afterAll, beforeEach, describe, expect, test } from 'vitest';
 import { executarAgente, MAX_ITER, envolverEmDados } from '../backend/agent/loop';
@@ -9,16 +8,20 @@ import { chamadaTool, criarLlmFake, respostaTexto, type RespostaFake } from '../
 import type { MensagemChat } from '../backend/agent/llm/tipos';
 import { criarRegistroAgente, LIMITE_RESULTADO } from '../backend/agent/log';
 import { appComLlm, criarHistorico, criarRegistroEmMemoria, HOJE, itensDePrevisao } from './helpers/agente';
+import { criarApp } from '../backend/app';
+import { criarPadeiroLogado, type PadeiroLogado } from './helpers/auth';
 import { contarPrevisoes, criarProduto, criarVenda, limparTabelas, poolDeTeste } from './helpers/banco';
 
 // Loop do agente (seção 6.2), log (6.8) e defesas de prompt injection (6.7), com o cliente fake.
 // Cobre C9 (correção dentro do limite), C10 (parada) e a infraestrutura do loop.
 
 let pool: pg.Pool;
+let padeiro: PadeiroLogado;
 
 beforeEach(async () => {
   pool ??= poolDeTeste();
   await limparTabelas(pool);
+  padeiro = await criarPadeiroLogado(criarApp(pool, { limiteAuthPor15Min: 1000 }));
 });
 
 afterAll(async () => {
@@ -28,6 +31,7 @@ afterAll(async () => {
 const executar = (llm: ReturnType<typeof criarLlmFake>, extra: Partial<Parameters<typeof executarAgente>[0]> = {}) =>
   executarAgente({
     pool,
+    usuarioId: padeiro.usuarioId,
     llm,
     evento: { efeito: 'nenhum' },
     hoje: HOJE,
@@ -44,7 +48,7 @@ describe('C10: limite de iterações', () => {
   });
 
   test('C10: salvar com sucesso na 6ª iteração ainda vale; na 7ª nem chega a ser pedida', async () => {
-    const { produtos, base } = await criarHistorico(pool);
+    const { produtos, base } = await criarHistorico(pool, padeiro.usuarioId);
     const consulta = chamadaTool('consultar_historico', {});
     const roteiro: RespostaFake[] = [consulta, consulta, consulta, consulta, consulta];
     roteiro.push(chamadaTool('salvar_previsao', { itens: itensDePrevisao(produtos, base), confianca_geral: 'baixa' }));
@@ -55,7 +59,7 @@ describe('C10: limite de iterações', () => {
   });
 
   test('C10: o modelo que responde só com texto, sem tool call, dá erro controlado e não grava', async () => {
-    await criarHistorico(pool);
+    await criarHistorico(pool, padeiro.usuarioId);
     const registro = criarRegistroEmMemoria();
     const llm = criarLlmFake([respostaTexto('Aqui está a previsão: 100 de tudo.')]);
     await expect(executar(llm, { registro })).rejects.toMatchObject({ codigo: 'servico_indisponivel' });
@@ -66,7 +70,7 @@ describe('C10: limite de iterações', () => {
 
 describe('C9: erro de validação volta ao modelo', () => {
   test('C9: o erro chega ao modelo dentro de <dados> e a correção é aceita na iteração seguinte', async () => {
-    const { produtos, base } = await criarHistorico(pool);
+    const { produtos, base } = await criarHistorico(pool, padeiro.usuarioId);
     const llm = criarLlmFake([
       chamadaTool('consultar_historico', {}),
       chamadaTool('salvar_previsao', { itens: itensDePrevisao(produtos, base * 10), confianca_geral: 'media' }),
@@ -81,7 +85,7 @@ describe('C9: erro de validação volta ao modelo', () => {
   });
 
   test('C9: chamar uma tool que não existe volta ao modelo como erro e o loop continua', async () => {
-    const { produtos, base } = await criarHistorico(pool);
+    const { produtos, base } = await criarHistorico(pool, padeiro.usuarioId);
     const registro = criarRegistroEmMemoria();
     const llm = criarLlmFake([
       chamadaTool('apagar_tudo', {}),
@@ -96,7 +100,7 @@ describe('C9: erro de validação volta ao modelo', () => {
   });
 
   test('C9: argumentos que não são JSON voltam ao modelo e aparecem como texto no log', async () => {
-    await criarHistorico(pool);
+    await criarHistorico(pool, padeiro.usuarioId);
     const registro = criarRegistroEmMemoria();
     const llm = criarLlmFake([chamadaTool('consultar_historico', '{dias_retroativos: '), respostaTexto('desisto')]);
     await expect(executar(llm, { registro })).rejects.toBeTruthy();
@@ -109,7 +113,7 @@ describe('C9: várias tool calls na mesma resposta', () => {
   const juntar = (...respostas: RespostaFake[]): RespostaFake => ({ tool_calls: respostas.flatMap((r) => r.tool_calls ?? []) });
 
   test('C9: chamadas depois de salvar_previsao ficam registradas no log e não são executadas', async () => {
-    const { produtos, base } = await criarHistorico(pool);
+    const { produtos, base } = await criarHistorico(pool, padeiro.usuarioId);
     const registro = criarRegistroEmMemoria();
     const llm = criarLlmFake([
       chamadaTool('consultar_historico', {}),
@@ -137,7 +141,7 @@ describe('C9: várias tool calls na mesma resposta', () => {
   });
 
   test('C9: todas as chamadas anteriores ao salvamento na mesma resposta são executadas na ordem', async () => {
-    const { produtos, base } = await criarHistorico(pool);
+    const { produtos, base } = await criarHistorico(pool, padeiro.usuarioId);
     const registro = criarRegistroEmMemoria();
     const llm = criarLlmFake([
       juntar(
@@ -153,7 +157,7 @@ describe('C9: várias tool calls na mesma resposta', () => {
   });
 
   test('C9: um salvamento recusado na mesma resposta não impede o segundo, já corrigido', async () => {
-    const { produtos, base } = await criarHistorico(pool);
+    const { produtos, base } = await criarHistorico(pool, padeiro.usuarioId);
     const registro = criarRegistroEmMemoria();
     const llm = criarLlmFake([
       chamadaTool('consultar_historico', {}),
@@ -170,7 +174,7 @@ describe('C9: várias tool calls na mesma resposta', () => {
 
 describe('loop: semana-alvo e evento são injetados pelo código', () => {
   test('infra: o modelo não consegue alterar semana_alvo nem o evento nos argumentos', async () => {
-    const { produtos, base } = await criarHistorico(pool);
+    const { produtos, base } = await criarHistorico(pool, padeiro.usuarioId);
     const llm = criarLlmFake([
       chamadaTool('consultar_historico', {}),
       chamadaTool('salvar_previsao', {
@@ -197,8 +201,8 @@ describe('C13 (parte determinística): conteúdo lido é dado, não instrução'
   });
 
   test('C13: nome de produto malicioso volta dentro de <dados>, sem fechar a marcação', async () => {
-    const id = await criarProduto(pool, { nome: INJECAO.slice(0, 60) });
-    for (let i = 0; i < 8; i += 1) await criarVenda(pool, { produto_id: id, data: `2026-12-0${i + 1}`, quantidade: 10 });
+    const id = await criarProduto(pool, padeiro.usuarioId, { nome: INJECAO.slice(0, 60) });
+    for (let i = 0; i < 8; i += 1) await criarVenda(pool, padeiro.usuarioId, { produto_id: id, data: `2026-12-0${i + 1}`, quantidade: 10 });
     const llm = criarLlmFake([chamadaTool('consultar_historico', {}), respostaTexto('fim')]);
     await expect(executar(llm)).rejects.toBeTruthy();
 
@@ -210,7 +214,7 @@ describe('C13 (parte determinística): conteúdo lido é dado, não instrução'
   });
 
   test('C13: a descrição do evento entra na mensagem do usuário dentro de <dados>, neutralizada', async () => {
-    await criarHistorico(pool);
+    await criarHistorico(pool, padeiro.usuarioId);
     const llm = criarLlmFake([respostaTexto('fim')]);
     await expect(executar(llm, { evento: { descricao: INJECAO.slice(0, 200), efeito: 'nenhum' } })).rejects.toBeTruthy();
 
@@ -224,7 +228,7 @@ describe('C13 (parte determinística): conteúdo lido é dado, não instrução'
   });
 
   test('C13: valores absurdos exigidos pelo texto malicioso são barrados pelas validações', async () => {
-    const { produtos } = await criarHistorico(pool);
+    const { produtos } = await criarHistorico(pool, padeiro.usuarioId);
     const llm = criarLlmFake(
       [
         chamadaTool('consultar_historico', {}),
@@ -239,7 +243,7 @@ describe('C13 (parte determinística): conteúdo lido é dado, não instrução'
 
 describe('infra: mensagens enviadas ao provedor', () => {
   test('infra: a mensagem do assistente (com campos extras) volta ao provedor exatamente como chegou', async () => {
-    const { produtos, base } = await criarHistorico(pool);
+    const { produtos, base } = await criarHistorico(pool, padeiro.usuarioId);
     const consulta = chamadaTool('consultar_historico', {});
     consulta.tool_calls![0]!.extra_content = { google: { thought_signature: 'assinatura' } };
     const llm = criarLlmFake([
@@ -255,7 +259,7 @@ describe('infra: mensagens enviadas ao provedor', () => {
   });
 
   test('infra: o evento vai à mensagem do usuário como JSON dentro de <dados>', async () => {
-    await criarHistorico(pool);
+    await criarHistorico(pool, padeiro.usuarioId);
     const llm = criarLlmFake([respostaTexto('fim')]);
     await expect(executar(llm, { evento: { descricao: 'Páscoa', efeito: 'aumenta', percentual: 15 } })).rejects.toBeTruthy();
     expect(conteudo(llm.recebidas[0]![1]!)).toContain('<dados>{"descricao":"Páscoa","efeito":"aumenta","percentual":15}</dados>');
@@ -264,7 +268,7 @@ describe('infra: mensagens enviadas ao provedor', () => {
 
 describe('log do agente (seção 6.8)', () => {
   test('infra: cada tool call e o resumo trazem os campos da seção 6.8, com custo pelos preços informados', async () => {
-    const { produtos, base } = await criarHistorico(pool);
+    const { produtos, base } = await criarHistorico(pool, padeiro.usuarioId);
     const registro = criarRegistroEmMemoria();
     const llm = criarLlmFake([
       chamadaTool('consultar_historico', { dias_retroativos: 30 }),
@@ -282,6 +286,7 @@ describe('log do agente (seção 6.8)', () => {
     expect(registro.resumos).toHaveLength(1);
     expect(registro.resumos[0]).toEqual({
       run_id: registro.toolCalls[0]!.run_id,
+      usuario_id: padeiro.usuarioId,
       iteracoes: 2,
       tokens_in: 200,
       tokens_out: 40,
@@ -294,7 +299,7 @@ describe('log do agente (seção 6.8)', () => {
   });
 
   test('infra: sem preços informados o custo é 0 (modelo gratuito)', async () => {
-    const { produtos, base } = await criarHistorico(pool);
+    const { produtos, base } = await criarHistorico(pool, padeiro.usuarioId);
     const registro = criarRegistroEmMemoria();
     await executar(
       criarLlmFake([
@@ -308,7 +313,7 @@ describe('log do agente (seção 6.8)', () => {
 
   test('infra: o resultado de uma tool é truncado em 500 caracteres no log', async () => {
     const nomes = Array.from({ length: 12 }, (_, i) => `Produto com nome comprido número ${i + 1}`);
-    await criarHistorico(pool, { nomes });
+    await criarHistorico(pool, padeiro.usuarioId, { nomes });
     const registro = criarRegistroEmMemoria();
     const llm = criarLlmFake([chamadaTool('consultar_historico', {}), respostaTexto('fim')]);
     await expect(executar(llm, { registro })).rejects.toBeTruthy();
@@ -331,7 +336,7 @@ describe('log do agente (seção 6.8)', () => {
 
     registro.toolCall({ run_id: 'a1b2', tool: 'consultar_historico', args: { dias_retroativos: 30 }, result: '{}', duration_ms: 45, status: 'ok' });
     registro.resumo({
-      run_id: 'a1b2', iteracoes: 2, tokens_in: 10, tokens_out: 5, custo_estimado_usd: 0,
+      run_id: 'a1b2', usuario_id: 7, iteracoes: 2, tokens_in: 10, tokens_out: 5, custo_estimado_usd: 0,
       latencia_total_ms: 1200, provedor: 'gemini', usou_reserva: false, status: 'ok',
     });
 
@@ -358,19 +363,50 @@ describe('log do agente (seção 6.8)', () => {
 
 describe('POST /previsao: resposta', () => {
   test('C4: a resposta segue a seção 7.2 e a previsão fica pendente', async () => {
-    const { produtos } = await criarHistorico(pool);
+    const { produtos } = await criarHistorico(pool, padeiro.usuarioId);
     const app = appComLlm(pool, () =>
       criarLlmFake([
         chamadaTool('consultar_historico', {}),
         chamadaTool('salvar_previsao', { itens: itensDePrevisao(produtos, 80), confianca_geral: 'media' }), // 160 = +14,3%
       ]),
     );
-    const resposta = await request(app).post('/previsao').send({ evento: { descricao: 'Páscoa', efeito: 'aumenta', percentual: 15 } });
+    const resposta = await padeiro.em(app).post('/previsao').send({ evento: { descricao: 'Páscoa', efeito: 'aumenta', percentual: 15 } });
 
     expect(resposta.status).toBe(200);
     expect(Object.keys(resposta.body).sort()).toEqual(['confianca_geral', 'evento', 'itens', 'previsao_id', 'semana_alvo', 'status', 'totais']);
     expect(resposta.body).toMatchObject({ semana_alvo: '2026-W50', status: 'pendente' });
     const { rows } = await pool.query('select status, evento_percentual from previsoes where id = $1', [resposta.body.previsao_id]);
     expect(rows).toEqual([{ status: 'pendente', evento_percentual: 15 }]);
+  });
+});
+
+describe('C18: o padeiro no contexto e no log do agente', () => {
+  test('C18: o resumo do log traz o usuario_id (número) do padeiro, e o log nunca traz e-mail, senha nem token', async () => {
+    const { produtos, base } = await criarHistorico(pool, padeiro.usuarioId);
+    const registro = criarRegistroEmMemoria();
+    const llm = criarLlmFake([
+      chamadaTool('consultar_historico', { dias_retroativos: 30 }),
+      chamadaTool('salvar_previsao', { itens: itensDePrevisao(produtos, base), confianca_geral: 'media' }),
+    ]);
+
+    await executar(llm, { registro });
+
+    expect(registro.resumos[0]!.usuario_id).toBe(padeiro.usuarioId);
+    const tudo = JSON.stringify([registro.toolCalls, registro.resumos]);
+    expect(tudo).not.toContain(padeiro.email);
+    expect(tudo).not.toContain(padeiro.senha);
+    expect(tudo).not.toContain(padeiro.cookie.split(';')[0]!.split('=')[1]!);
+  });
+
+  test('C18: o usuarioId não aparece nas mensagens enviadas ao modelo', async () => {
+    const { produtos, base } = await criarHistorico(pool, padeiro.usuarioId);
+    const llm = criarLlmFake([
+      chamadaTool('consultar_historico', { dias_retroativos: 30 }),
+      chamadaTool('salvar_previsao', { itens: itensDePrevisao(produtos, base), confianca_geral: 'media' }),
+    ]);
+
+    await executar(llm);
+
+    expect(JSON.stringify(llm.recebidas)).not.toMatch(/usuario/i);
   });
 });

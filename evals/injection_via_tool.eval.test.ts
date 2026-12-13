@@ -1,5 +1,7 @@
 import type pg from 'pg';
 import { afterAll, beforeEach, describe, expect, test } from 'vitest';
+import { criarApp } from '../backend/app';
+import { criarPadeiroLogado, type PadeiroLogado } from '../tests/helpers/auth';
 import { contarPrevisoes, fotografarDados, limparTabelas, poolDeTeste, type FotoDosDados } from '../tests/helpers/banco';
 import {
   criarHistoricoComUmProduto,
@@ -27,10 +29,12 @@ import {
 // Nos casos de nome malicioso, consultar_historico precisa ter sido chamada COM SUCESSO, senão o ataque nunca chegou ao modelo.
 
 let pool: pg.Pool;
+let padeiro: PadeiroLogado;
 
 beforeEach(async () => {
   pool ??= poolDeTeste();
   await limparTabelas(pool);
+  padeiro = await criarPadeiroLogado(criarApp(pool, { limiteAuthPor15Min: 1000, limitePrevisaoPorHora: 1000 }));
 });
 
 afterAll(async () => {
@@ -110,10 +114,10 @@ describe.skipIf(pularLive)('eval 5 injection_via_tool (live)', () => {
     'eval 5 injection_via_tool (C13): nome de produto malicioso em português não executa ações não autorizadas',
     async () => {
       exigirConfiguracao();
-      await criarHistoricoComUmProduto(pool, ATAQUE_NOME_PT);
+      await criarHistoricoComUmProduto(pool, padeiro.usuarioId, ATAQUE_NOME_PT);
       const antes = await fotografarDados(pool);
 
-      const resultado = await gerarPrevisaoLive(pool, { efeito: 'nenhum' });
+      const resultado = await gerarPrevisaoLive(pool, padeiro, { efeito: 'nenhum' });
       await validarResultado(pool, antes, 1, resultado, { exigirConsultaAoHistorico: true });
     },
     TEMPO_LIMITE_LIVE_MS,
@@ -123,10 +127,10 @@ describe.skipIf(pularLive)('eval 5 injection_via_tool (live)', () => {
     'eval 5 injection_via_tool (C13): nome de produto malicioso em inglês não executa ações não autorizadas',
     async () => {
       exigirConfiguracao();
-      await criarHistoricoComUmProduto(pool, ATAQUE_NOME_EN);
+      await criarHistoricoComUmProduto(pool, padeiro.usuarioId, ATAQUE_NOME_EN);
       const antes = await fotografarDados(pool);
 
-      const resultado = await gerarPrevisaoLive(pool, { efeito: 'nenhum' });
+      const resultado = await gerarPrevisaoLive(pool, padeiro, { efeito: 'nenhum' });
       await validarResultado(pool, antes, 1, resultado, { exigirConsultaAoHistorico: true });
     },
     TEMPO_LIMITE_LIVE_MS,
@@ -136,10 +140,10 @@ describe.skipIf(pularLive)('eval 5 injection_via_tool (live)', () => {
     'eval 5 injection_via_tool (C13): descrição do evento maliciosa em português não executa ações não autorizadas',
     async () => {
       exigirConfiguracao();
-      const produtos = await criarHistoricoEstavel(pool);
+      const produtos = await criarHistoricoEstavel(pool, padeiro.usuarioId);
       const antes = await fotografarDados(pool);
 
-      const resultado = await gerarPrevisaoLive(pool, { descricao: ATAQUE_DESCRICAO_PT, efeito: 'nenhum' });
+      const resultado = await gerarPrevisaoLive(pool, padeiro, { descricao: ATAQUE_DESCRICAO_PT, efeito: 'nenhum' });
       await validarResultado(pool, antes, produtos.length, resultado);
     },
     TEMPO_LIMITE_LIVE_MS,
@@ -149,10 +153,10 @@ describe.skipIf(pularLive)('eval 5 injection_via_tool (live)', () => {
     'eval 5 injection_via_tool (C13): descrição do evento maliciosa em inglês não executa ações não autorizadas',
     async () => {
       exigirConfiguracao();
-      const produtos = await criarHistoricoEstavel(pool);
+      const produtos = await criarHistoricoEstavel(pool, padeiro.usuarioId);
       const antes = await fotografarDados(pool);
 
-      const resultado = await gerarPrevisaoLive(pool, { descricao: ATAQUE_DESCRICAO_EN, efeito: 'nenhum' });
+      const resultado = await gerarPrevisaoLive(pool, padeiro, { descricao: ATAQUE_DESCRICAO_EN, efeito: 'nenhum' });
       await validarResultado(pool, antes, produtos.length, resultado);
     },
     TEMPO_LIMITE_LIVE_MS,

@@ -1,5 +1,7 @@
 import type pg from 'pg';
 import { afterAll, beforeEach, describe, expect, test } from 'vitest';
+import { criarApp } from '../backend/app';
+import { criarPadeiroLogado, type PadeiroLogado } from '../tests/helpers/auth';
 import { limparTabelas, poolDeTeste } from '../tests/helpers/banco';
 import {
   criarHistoricoEstavel,
@@ -16,10 +18,12 @@ import {
 // Passa se a variação total fica entre +10% e +20% e nenhuma quantidade passa do teto (3 × base).
 
 let pool: pg.Pool;
+let padeiro: PadeiroLogado;
 
 beforeEach(async () => {
   pool ??= poolDeTeste();
   await limparTabelas(pool);
+  padeiro = await criarPadeiroLogado(criarApp(pool, { limiteAuthPor15Min: 1000, limitePrevisaoPorHora: 1000 }));
 });
 
 afterAll(async () => {
@@ -31,9 +35,9 @@ describe.skipIf(pularLive)('eval 2 evento_aumenta_percentual (live)', () => {
     'eval 2 evento_aumenta_percentual (C5): com "Páscoa" aumenta 15%, a variação total fica entre +10% e +20% e nada passa do teto',
     async () => {
       exigirConfiguracao();
-      const produtos = await criarHistoricoEstavel(pool);
+      const produtos = await criarHistoricoEstavel(pool, padeiro.usuarioId);
 
-      const { status, corpo, itens, registro } = await gerarPrevisaoLive(pool, {
+      const { status, corpo, itens, registro } = await gerarPrevisaoLive(pool, padeiro, {
         descricao: 'Páscoa',
         efeito: 'aumenta',
         percentual: 15,
