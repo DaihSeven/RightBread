@@ -387,3 +387,36 @@ test('C16: um 401 atrasado de uma sessão antiga não derruba a sessão nova', a
   await expect(page.getByText(AVISO_EXPIRADA)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Boas-vindas ao PãoCerto!' })).toHaveCount(0);
 });
+
+test('C16: um 401 durante o logout pendente, com o logout falhando, leva ao acesso com o aviso de sessão expirada', async ({
+  page,
+}) => {
+  const { email } = await entrarComoPadeiroNovo(page);
+  let liberar: () => void = () => undefined;
+  const segurando = new Promise<void>((resolver) => (liberar = resolver));
+  await page.route('**/auth/logout', async (rota) => {
+    await segurando;
+    await rota.abort('failed');
+  });
+  await page.goto('/');
+  await esperarAreaLogada(page, email);
+  await page.route('**/produtos', (rota) => rota.fulfill(respostaDeErro(401, 'nao_autenticado', 'Sem sessão válida.')));
+
+  await page.getByRole('button', { name: 'Sair' }).click();
+  await expect(page.getByRole('button', { name: 'Saindo…' })).toBeDisabled();
+
+  // Com o logout pendente, uma chamada protegida recebe 401: o acesso ainda não abre.
+  const resposta401 = page.waitForResponse((r) => r.url().includes('/produtos') && r.status() === 401);
+  await page.getByRole('tab', { name: 'Registrar Vendas' }).click();
+  await resposta401;
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await expect(abasDoApp(page)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Boas-vindas ao PãoCerto!' })).toHaveCount(0);
+
+  // O logout falha: a expiração prevalece.
+  liberar();
+  await expect(page.getByText(AVISO_EXPIRADA)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Boas-vindas ao PãoCerto!' })).toBeVisible();
+  await expect(page.getByText('Não foi possível sair. Tente de novo.')).toHaveCount(0);
+  await expect(abasDoApp(page)).toHaveCount(0);
+});

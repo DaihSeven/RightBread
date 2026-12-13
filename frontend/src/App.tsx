@@ -32,6 +32,9 @@ export function App() {
   const [tentativa, setTentativa] = useState(0);
   const sessaoAtual = useRef(sessao);
   sessaoAtual.current = sessao;
+  // "Expirou durante a saída": um 401 nao_autenticado chegou com o logout pendente. A expiração prevalece: se o
+  // logout falhar, o padeiro vai ao acesso com o aviso de sessão expirada em vez de ver "Não foi possível sair".
+  const expirouNaSaida = useRef(false);
 
   useEffect(() => {
     let ativo = true;
@@ -52,8 +55,10 @@ export function App() {
   // Ponto único: qualquer chamada protegida com 401 nao_autenticado volta à tela de acesso com o aviso.
   useEffect(() => {
     registrarSessaoExpirada(() => {
-      // Saindo ou já sem sessão: o 401 é ignorado (a saída decide sozinha para onde ir).
-      if (sessaoAtual.current.situacao !== 'logado') return;
+      const atual = sessaoAtual.current;
+      // Saindo: não abre o acesso agora, só guarda o marcador; o fim do logout decide.
+      if (atual.situacao === 'saindo') expirouNaSaida.current = true;
+      if (atual.situacao !== 'logado') return;
       novaGeracaoDeSessao();
       setSessao({ situacao: 'anonimo', aviso: AVISO_SESSAO_EXPIRADA });
     });
@@ -61,6 +66,7 @@ export function App() {
   }, []);
 
   const entrar = useCallback((usuario: Usuario) => {
+    expirouNaSaida.current = false;
     novaGeracaoDeSessao();
     setSessao({ situacao: 'logado', usuario });
   }, []);
@@ -70,11 +76,18 @@ export function App() {
   const sair = useCallback(async () => {
     const atual = sessaoAtual.current;
     if (atual.situacao !== 'logado') return;
+    expirouNaSaida.current = false;
     setSessao({ situacao: 'saindo', usuario: atual.usuario });
     try {
       await api.sair();
     } catch {
-      setSessao({ situacao: 'logado', usuario: atual.usuario, erroSaida: ERRO_SAIDA });
+      if (expirouNaSaida.current) {
+        expirouNaSaida.current = false;
+        novaGeracaoDeSessao();
+        setSessao({ situacao: 'anonimo', aviso: AVISO_SESSAO_EXPIRADA });
+      } else {
+        setSessao({ situacao: 'logado', usuario: atual.usuario, erroSaida: ERRO_SAIDA });
+      }
       return;
     }
     novaGeracaoDeSessao();
