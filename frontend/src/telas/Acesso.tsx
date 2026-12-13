@@ -17,7 +17,7 @@ type ErrosCampo = { email?: string; senha?: string };
 type ErroGeral = { mensagem: string; podeTentarDeNovo: boolean };
 
 const SENHA_MIN = 8;
-const SENHA_MAX = 128;
+const SENHA_MAX = 12;
 // Formato básico (algo@dominio.ext, sem espaços); a validação de verdade é a do servidor.
 const EMAIL_BASICO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
