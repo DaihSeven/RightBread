@@ -17,7 +17,7 @@ type ErrosCampo = { email?: string; senha?: string };
 type ErroGeral = { mensagem: string; podeTentarDeNovo: boolean };
 
 const SENHA_MIN = 8;
-const SENHA_MAX = 12;
+const SENHA_MAX = 128;
 // Formato básico (algo@dominio.ext, sem espaços); a validação de verdade é a do servidor.
 const EMAIL_BASICO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -116,7 +116,7 @@ export function Acesso({ aviso, aoEntrar }: Props) {
     else if (!EMAIL_BASICO.test(credenciais.email)) vazios.email = 'Informe um e-mail válido.';
     if (!credenciais.senha) vazios.senha = 'Informe a senha.';
     else if (modo === 'criar' && (credenciais.senha.length < SENHA_MIN || credenciais.senha.length > SENHA_MAX)) {
-      vazios.senha = `A senha deve ter de ${SENHA_MIN} a ${SENHA_MAX} caracteres.`;
+      vazios.senha = `A senha deve ter de ${SENHA_MIN} a 12 caracteres.`;
     }
     if (vazios.email || vazios.senha) {
       setErrosCampo(vazios);
