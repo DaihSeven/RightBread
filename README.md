@@ -4,7 +4,7 @@ Previsão semanal de produção para padarias artesanais. O dono registra as ven
 
 > Projeto acadêmico. Não use dados reais.
 
-**URL:** pendente do deploy (PR 6b)
+**URL:** [deploy](https://rightbread.onrender.com)
 
 ## O problema
 
