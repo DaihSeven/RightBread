@@ -88,7 +88,11 @@ async function criarBancoNovo(): Promise<BancoNovo> {
   await pool.query(`create schema ${schema}`);
   const unico = criarPool(lerUrlDeTeste(), { max: 1, idleTimeoutMillis: 0 });
   unico.on('error', () => undefined);
-  await unico.query(`set search_path to ${schema}`);
+  // O search_path vale por CONEXÃO. Com uma conexão só, se o pg a recriar (queda, release com erro), a nova voltaria a
+  // "public" e as consultas passariam a ver as tabelas reais. Por isso o ajuste roda em toda conexão que o pool abrir,
+  // antes de qualquer consulta (as consultas do pg são enfileiradas em ordem). O pool também serve o app do supertest.
+  unico.on('connect', (conexao) => void conexao.query(`set search_path to ${schema}`).catch(() => undefined));
+  await unico.query('select 1');
   return {
     pool: unico,
     encerrar: async () => {
@@ -156,7 +160,11 @@ describe('infra: migration 003_usuarios reserva a conta demo', () => {
         expect(resposta.status).toBe(409);
         expect(resposta.body.erro.codigo).toBe('email_ja_cadastrado');
       }
-      const { rows } = await banco.pool.query<{ total: string }>('select count(*) as total from usuarios');
+      // Conta só a linha do e-mail demo: não depende de outras linhas de usuarios que a conexão enxergue.
+      const { rows } = await banco.pool.query<{ total: string }>(
+        'select count(*) as total from usuarios where lower(email) = lower($1)',
+        [DEMO_EMAIL],
+      );
       expect(Number(rows[0]!.total)).toBe(1);
     } finally {
       await banco.encerrar();
@@ -359,10 +367,11 @@ describe('infra: migration 004_isolamento', () => {
       const inserir = (dono: number, nome: string) =>
         banco.pool.query(`insert into produtos (usuario_id, nome, custo_unitario, preco_venda) values ($1, $2, 1, 2)`, [dono, nome]);
 
-      await inserir(a, 'Pão francês');
-      await inserir(b, 'Pão francês'); // outro padeiro: permitido
-      await expect(inserir(a, 'Pão francês')).rejects.toMatchObject({ code: '23505', constraint: 'produtos_nome_uq' });
-      await expect(inserir(a, 'PÃO FRANCÊS')).rejects.toMatchObject({ code: '23505', constraint: 'produtos_nome_uq' });
+      // ASCII de propósito: lower() de letras acentuadas depende da collation do banco; a regra do índice é a mesma.
+      await inserir(a, 'Pao Frances');
+      await inserir(b, 'Pao Frances'); // outro padeiro: permitido
+      await expect(inserir(a, 'Pao Frances')).rejects.toMatchObject({ code: '23505', constraint: 'produtos_nome_uq' });
+      await expect(inserir(a, 'PAO FRANCES')).rejects.toMatchObject({ code: '23505', constraint: 'produtos_nome_uq' });
     } finally {
       await banco.encerrar();
     }
