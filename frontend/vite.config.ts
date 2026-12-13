@@ -16,6 +16,7 @@ export default defineConfig({
       '/previsao': backend,
       '/previsoes': backend,
       '/health': backend,
+      '/auth': backend,
     },
   },
 });
