@@ -11,8 +11,26 @@ export class ErroDeApi extends Error {
 }
 
 export type Produto = { id: number; nome: string; custo_unitario: number; preco_venda: number };
+export type Usuario = { id: number; email: string };
 
-async function chamar<T>(caminho: string, init?: RequestInit): Promise<T> {
+// Ponto único da sessão expirada (seção 5.0, item 7): o App registra aqui o que fazer quando uma chamada
+// protegida responde 401 nao_autenticado. As rotas /auth/* não disparam o aviso: o 401 de /auth/eu no
+// carregamento é só um visitante sem sessão, e o 401 do login é credenciais_invalidas.
+let aoExpirarSessao: (() => void) | null = null;
+export function registrarSessaoExpirada(callback: (() => void) | null): void {
+  aoExpirarSessao = callback;
+}
+
+// Geração da sessão: cada chamada protegida guarda a geração ao iniciar, e um 401 só vale se a geração ainda for
+// a mesma. Assim a resposta atrasada de uma sessão antiga (já saída ou expirada) não derruba a sessão nova.
+// O App chama novaGeracaoDeSessao() em cada login, logout e expiração.
+let geracaoDaSessao = 0;
+export function novaGeracaoDeSessao(): void {
+  geracaoDaSessao += 1;
+}
+
+async function chamar<T>(caminho: string, init?: RequestInit, protegida = true): Promise<T> {
+  const geracaoAoIniciar = geracaoDaSessao;
   let resposta: Response;
   try {
     resposta = await fetch(caminho, init);
@@ -23,6 +41,14 @@ async function chamar<T>(caminho: string, init?: RequestInit): Promise<T> {
     erro?: { mensagem?: string; campos?: Record<string, string>; codigo?: string };
   } | null;
   if (!resposta.ok) {
+    if (
+      protegida &&
+      resposta.status === 401 &&
+      corpo?.erro?.codigo === 'nao_autenticado' &&
+      geracaoAoIniciar === geracaoDaSessao
+    ) {
+      aoExpirarSessao?.();
+    }
     throw new ErroDeApi(
       corpo?.erro?.mensagem ?? 'Algo deu errado. Tente de novo.',
       corpo?.erro?.campos,
@@ -74,7 +100,20 @@ export type Previsao = {
   };
 };
 
+// Rotas de acesso. O corpo (e-mail e senha) nunca vai para log; a sessão é só o cookie httpOnly, que o
+// navegador envia sozinho por ser a mesma origem (nada em localStorage nem sessionStorage).
+function acesso<T>(caminho: string, init?: RequestInit): Promise<T> {
+  return chamar<T>(caminho, init, false);
+}
+
 export const api = {
+  eu: () => acesso<{ usuario: Usuario }>('/auth/eu'),
+  entrar: (credenciais: { email: string; senha: string }) =>
+    acesso<{ usuario: Usuario }>('/auth/login', enviarJson(credenciais)),
+  cadastrar: (credenciais: { email: string; senha: string }) =>
+    acesso<{ usuario: Usuario }>('/auth/cadastro', enviarJson(credenciais)),
+  // 204 sem corpo: chamar() devolve null.
+  sair: () => acesso<null>('/auth/logout', { method: 'POST' }),
   listarProdutos: () => chamar<Produto[]>('/produtos'),
   criarProduto: (produto: { nome: string; custo_unitario: number; preco_venda: number }) =>
     chamar<Produto>('/produtos', enviarJson(produto)),

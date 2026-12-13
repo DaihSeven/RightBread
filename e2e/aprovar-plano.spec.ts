@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { limparTabelas, poolDeTeste } from '../tests/helpers/banco';
+import { limparTabelas, limparUsuarios, poolDeTeste } from '../tests/helpers/banco';
+import { entrarComoPadeiroNovo } from './helpers/auth';
 
 const pool = poolDeTeste();
 
@@ -42,8 +43,10 @@ const PREVISAO_PENDENTE = {
 
 const APROVACAO_RESPOSTA = { previsao_id: 42, status: 'aprovado' };
 
-test.beforeEach(async () => {
+test.beforeEach(async ({ page }) => {
   await limparTabelas(pool);
+  await limparUsuarios(pool);
+  await entrarComoPadeiroNovo(page);
 });
 
 test.afterAll(async () => {
