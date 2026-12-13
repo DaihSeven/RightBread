@@ -409,7 +409,8 @@ test('C16: um 401 durante o logout pendente, com o logout falhando, leva ao aces
   const resposta401 = page.waitForResponse((r) => r.url().includes('/produtos') && r.status() === 401);
   await page.getByRole('tab', { name: 'Registrar Vendas' }).click();
   await resposta401;
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  // A mensagem do 401 na aba prova que o frontend já tratou a resposta; só então o logout é liberado.
+  await expect(page.getByText('Sem sessão válida.')).toBeVisible();
   await expect(abasDoApp(page)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Boas-vindas ao PãoCerto!' })).toHaveCount(0);
 
