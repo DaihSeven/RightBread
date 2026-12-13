@@ -90,13 +90,51 @@ test('C14: e-mail já cadastrado mostra a mensagem junto do campo, mantém o e-m
   await expect(abasDoApp(page)).toHaveCount(0);
 });
 
-test('C14: o erro 422 do servidor aparece junto do campo, e trocar de aba limpa senha e erros', async ({ page }) => {
+test('C14: ao criar conta, e-mail e senha fora do formato são apontados no cliente, sem chamar o servidor', async ({
+  page,
+}) => {
+  let chamadas = 0;
+  await page.route('**/auth/cadastro', (rota) => {
+    chamadas += 1;
+    return rota.continue();
+  });
   await page.goto('/');
   await page.getByRole('tab', { name: 'Criar conta' }).click();
-  await preencher(page, emailUnico(), 'curta');
+
+  await preencher(page, 'sem-arroba', 'curta');
+  await page.getByRole('button', { name: 'Criar conta' }).click();
+  await expect(page.locator('#erro-email')).toHaveText('Informe um e-mail válido.');
+  await expect(page.locator('#erro-senha')).toHaveText('A senha deve ter de 8 a 128 caracteres.');
+
+  await preencher(page, emailUnico(), 'x'.repeat(129));
+  await page.getByRole('button', { name: 'Criar conta' }).click();
+  await expect(page.locator('#erro-email')).toHaveCount(0);
+  await expect(page.locator('#erro-senha')).toHaveText('A senha deve ter de 8 a 128 caracteres.');
+  expect(chamadas).toBe(0);
+
+  // 8 e 128 caracteres são aceitos: quem decide é o servidor.
+  await preencher(page, emailUnico(), 'x'.repeat(128));
+  await page.getByRole('button', { name: 'Criar conta' }).click();
+  await expect(abasDoApp(page)).toBeVisible();
+  expect(chamadas).toBe(1);
+});
+
+test('C14: o erro 422 do servidor aparece junto do campo, e trocar de aba limpa senha e erros', async ({ page }) => {
+  await page.route('**/auth/cadastro', (rota) =>
+    rota.fulfill({
+      status: 422,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        erro: { codigo: 'validacao', mensagem: 'Dados inválidos.', campos: { senha: 'Senha recusada pelo servidor.' } },
+      }),
+    }),
+  );
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Criar conta' }).click();
+  await preencher(page, emailUnico(), 'senha-valida-123');
   await page.getByRole('button', { name: 'Criar conta' }).click();
 
-  await expect(page.locator('#erro-senha')).toHaveText('A senha deve ter de 8 a 128 caracteres.');
+  await expect(page.locator('#erro-senha')).toHaveText('Senha recusada pelo servidor.');
   await expect(campoSenha(page)).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByRole('alert')).toHaveCount(1);
 
@@ -266,4 +304,84 @@ test('C16: "Sair" apaga a sessão, volta ao acesso e não deixa dado do padeiro 
   expect(eu.status()).toBe(401);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Boas-vindas ao PãoCerto!' })).toBeVisible();
+});
+
+test('C16: se o logout falhar, o padeiro continua logado, vê a mensagem e a segunda tentativa funciona', async ({
+  page,
+}) => {
+  const { email } = await entrarComoPadeiroNovo(page);
+  await page.route('**/auth/logout', (rota) => rota.abort('failed'), { times: 1 });
+  await page.goto('/');
+  await esperarAreaLogada(page, email);
+
+  await page.getByRole('button', { name: 'Sair' }).click();
+
+  await expect(page.getByRole('alert')).toHaveText('Não foi possível sair. Tente de novo.');
+  await esperarAreaLogada(page, email); // continua na área logada, com o botão "Sair" habilitado de novo
+  await expect(page.getByRole('button', { name: 'Sair' })).toBeEnabled();
+  await expect(page.getByRole('heading', { name: 'Boas-vindas ao PãoCerto!' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Sair' }).click();
+  await expect(page.getByRole('heading', { name: 'Boas-vindas ao PãoCerto!' })).toBeVisible();
+  await expect(page.getByText(AVISO_EXPIRADA)).toHaveCount(0);
+  await expect(abasDoApp(page)).toHaveCount(0);
+});
+
+test('C16: enquanto o logout está em andamento o botão mostra "Saindo…" e a tela de acesso não abre', async ({
+  page,
+}) => {
+  const { email } = await entrarComoPadeiroNovo(page);
+  let liberar: () => void = () => undefined;
+  const segurando = new Promise<void>((resolver) => (liberar = resolver));
+  await page.route('**/auth/logout', async (rota) => {
+    await segurando;
+    await rota.continue();
+  });
+  await page.goto('/');
+  await esperarAreaLogada(page, email);
+
+  await page.getByRole('button', { name: 'Sair' }).click();
+  await expect(page.getByRole('button', { name: 'Saindo…' })).toBeDisabled();
+  await expect(abasDoApp(page)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Boas-vindas ao PãoCerto!' })).toHaveCount(0);
+
+  liberar();
+  await expect(page.getByRole('heading', { name: 'Boas-vindas ao PãoCerto!' })).toBeVisible();
+});
+
+test('C16: um 401 atrasado de uma sessão antiga não derruba a sessão nova', async ({ page, request }) => {
+  const { email: emailAntigo } = await entrarComoPadeiroNovo(page);
+  await page.goto('/');
+  await esperarAreaLogada(page, emailAntigo);
+
+  // A primeira chamada de /produtos daqui em diante (a da aba Registrar Vendas) fica presa e responde 401 depois.
+  let liberar: () => void = () => undefined;
+  const segurando = new Promise<void>((resolver) => (liberar = resolver));
+  let presas = 0;
+  await page.route('**/produtos', async (rota) => {
+    if (presas === 0) {
+      presas += 1;
+      await segurando;
+      await rota.fulfill(respostaDeErro(401, 'nao_autenticado', 'Sem sessão válida.'));
+    } else {
+      await rota.continue();
+    }
+  });
+  await page.getByRole('tab', { name: 'Registrar Vendas' }).click();
+  await expect.poll(() => presas).toBe(1);
+
+  // A sessão antiga termina e outro padeiro entra.
+  await page.getByRole('button', { name: 'Sair' }).click();
+  await expect(page.getByRole('heading', { name: 'Boas-vindas ao PãoCerto!' })).toBeVisible();
+  const { email: emailNovo, senha } = await cadastrarPadeiro(request); // contexto próprio: não loga a página
+  await preencher(page, emailNovo, senha);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await esperarAreaLogada(page, emailNovo);
+
+  // O 401 da sessão antiga chega agora: a sessão nova continua.
+  liberar();
+  await page.waitForTimeout(300);
+  await esperarAreaLogada(page, emailNovo);
+  await expect(page.getByText(AVISO_EXPIRADA)).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Boas-vindas ao PãoCerto!' })).toHaveCount(0);
 });
