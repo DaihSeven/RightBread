@@ -9,7 +9,7 @@ import {
   IconeOlho,
   IconeTrigo,
 } from '../icones';
-import { IlustracaoCesta, IlustracaoOndas, IlustracaoTrigo } from '../ilustracoes';
+import { IlustracaoCestaAcesso, IlustracaoOndas, IlustracaoTrigoAcesso } from '../ilustracoes-acesso';
 
 type Modo = 'entrar' | 'criar';
 type Credenciais = { email: string; senha: string };
@@ -291,8 +291,8 @@ export function Acesso({ aviso, aoEntrar }: Props) {
           </section>
         </main>
         {/* Decoração em SVG inline (aria-hidden, sem clique): cesta e trigo encostados nos cantos de baixo do cartão. */}
-        <IlustracaoCesta className="acesso-cesta" />
-        <IlustracaoTrigo className="acesso-ramo" />
+        <IlustracaoCestaAcesso className="acesso-cesta" />
+        <IlustracaoTrigoAcesso className="acesso-ramo" />
       </div>
     </div>
   );
