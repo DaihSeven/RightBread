@@ -7,6 +7,8 @@ import type { DefinicaoTool } from '../llm/tipos';
 // Estado de uma execução do agente, compartilhado pelas tools.
 export type ContextoTool = {
   pool: pg.Pool;
+  // O padeiro da sessão, injetado pelo código (RN15). Não é parâmetro de nenhuma tool: o modelo nunca o vê nem o envia.
+  usuarioId: number;
   hoje: string;
   // RN10 e o evento são injetados pelo código; o modelo nunca os envia.
   semanaAlvo: string;

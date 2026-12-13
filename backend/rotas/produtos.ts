@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import type pg from 'pg';
+import { exigirLogin, usuarioDaSessao } from '../auth/middleware';
 import { ErroApi } from '../erros';
 import { produtoSchema, validar } from '../validacao';
 
@@ -13,20 +14,22 @@ function paraApi(l: LinhaProduto) {
 export function rotasProdutos(pool: pg.Pool): Router {
   const rotas = Router();
 
-  rotas.get('/produtos', async (_req, res) => {
+  rotas.get('/produtos', exigirLogin, async (req, res) => {
     const { rows } = await pool.query<LinhaProduto>(
-      'select id, nome, custo_unitario, preco_venda from produtos order by lower(nome), id',
+      'select id, nome, custo_unitario, preco_venda from produtos where usuario_id = $1 order by lower(nome), id',
+      [usuarioDaSessao(req)],
     );
     res.json(rows.map(paraApi));
   });
 
-  rotas.post('/produtos', async (req, res) => {
+  rotas.post('/produtos', exigirLogin, async (req, res) => {
+    const usuarioId = usuarioDaSessao(req);
     const produto = validar(produtoSchema, req.body);
     try {
       const { rows } = await pool.query<LinhaProduto>(
-        `insert into produtos (nome, custo_unitario, preco_venda) values ($1, $2, $3)
+        `insert into produtos (usuario_id, nome, custo_unitario, preco_venda) values ($1, $2, $3, $4)
          returning id, nome, custo_unitario, preco_venda`,
-        [produto.nome, produto.custo_unitario, produto.preco_venda],
+        [usuarioId, produto.nome, produto.custo_unitario, produto.preco_venda],
       );
       res.status(201).json(paraApi(rows[0]!));
     } catch (erro) {

@@ -2,15 +2,18 @@ import { Router } from 'express';
 import type pg from 'pg';
 import { z } from 'zod';
 import { MENSAGEM_ERRO_INFRA } from '../agent/loop';
+import { exigirLogin, usuarioDaSessao } from '../auth/middleware';
 import { ErroApi } from '../erros';
 import { idPrevisaoSchema, validar } from '../validacao';
 
 // RN11: a previsão nasce `pendente`; aprovar muda para `aprovado`. Aprovar de novo responde 200 sem alterar nada,
-// id inexistente responde 404, e aprovar não dispara nenhuma outra ação.
+// id inexistente responde 404, e aprovar não dispara nenhuma outra ação. O id de outro padeiro
+// responde 404 igual a inexistente (RN15): todo acesso à tabela filtra por usuario_id.
 export function rotasPrevisoes(pool: pg.Pool): Router {
   const rotas = Router();
 
-  rotas.patch('/previsoes/:id/aprovar', async (req, res) => {
+  rotas.patch('/previsoes/:id/aprovar', exigirLogin, async (req, res) => {
+    const usuarioId = usuarioDaSessao(req);
     const { id } = validar(z.object({ id: idPrevisaoSchema }), req.params);
 
     // Pendente: transação com a linha travada (`for update`):
@@ -20,7 +23,10 @@ export function rotasPrevisoes(pool: pg.Pool): Router {
     // Caminho rápido, sem trava: previsão já aprovada responde 200 sem tocar na linha; id ausente responde 404.
     let atual: { status: string } | undefined;
     try {
-      ({ rows: [atual] } = await pool.query<{ status: string }>('select status from previsoes where id = $1', [id]));
+      ({ rows: [atual] } = await pool.query<{ status: string }>(
+        'select status from previsoes where id = $1 and usuario_id = $2',
+        [id, usuarioId],
+      ));
     } catch (erro) {
       console.error('falha ao aprovar a previsão:', erro instanceof Error ? erro.message : String(erro));
       throw new ErroApi('servico_indisponivel', MENSAGEM_ERRO_INFRA);
@@ -43,9 +49,12 @@ export function rotasPrevisoes(pool: pg.Pool): Router {
     let falha: Error | undefined;
     try {
       await client.query('begin');
-      const { rows } = await client.query<{ status: string }>('select status from previsoes where id = $1 for update', [id]);
+      const { rows } = await client.query<{ status: string }>(
+        'select status from previsoes where id = $1 and usuario_id = $2 for update',
+        [id, usuarioId],
+      );
       encontrada = rows.length > 0;
-      if (rows[0]?.status === 'pendente') await client.query("update previsoes set status = 'aprovado' where id = $1", [id]);
+      if (rows[0]?.status === 'pendente') await client.query("update previsoes set status = 'aprovado' where id = $1 and usuario_id = $2", [id, usuarioId]);
       await client.query('commit');
     } catch (erro) {
       falha = erro instanceof Error ? erro : new Error(String(erro));

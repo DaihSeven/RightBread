@@ -5,6 +5,7 @@ import type { LlmClient } from '../agent/llm/tipos';
 import type { RegistroAgente } from '../agent/log';
 import { executarAgente, MENSAGEM_ERRO_INFRA, MENSAGEM_PROVEDOR_INDISPONIVEL } from '../agent/loop';
 import { hojeSaoPaulo, semanaAlvo } from '../datas';
+import { exigirLogin, usuarioDaSessao } from '../auth/middleware';
 import { ErroApi } from '../erros';
 import { calcularNumerosReais } from '../numeros-reais';
 import { corpoPrevisaoSchema, validar } from '../validacao';
@@ -43,20 +44,20 @@ type LinhaItem = {
 
 // Monta a resposta da seção 7.2 a partir do que foi gravado. Custo e preço são os valores do momento da previsão
 // (previsao_itens), não os atuais do produto. Os números da RN8 são calculados aqui, pelo código.
-async function carregarPrevisao(pool: pg.Pool, id: number) {
+async function carregarPrevisao(pool: pg.Pool, usuarioId: number, id: number) {
   const { rows: previsoes } = await pool.query<LinhaPrevisao>(
     `select id, semana_alvo, status, evento_descricao, evento_efeito, evento_percentual, confianca_geral
-       from previsoes where id = $1`,
-    [id],
+       from previsoes where id = $1 and usuario_id = $2`,
+    [id, usuarioId],
   );
   const previsao = previsoes[0];
   if (!previsao) return null;
   const { rows: itens } = await pool.query<LinhaItem>(
     `select i.produto_id, p.nome as produto, i.base_semana, i.quantidade_sugerida, i.custo_unitario, i.preco_venda, i.justificativa
-       from previsao_itens i join produtos p on p.id = i.produto_id
+       from previsao_itens i join produtos p on p.id = i.produto_id and p.usuario_id = $2
       where i.previsao_id = $1
       order by i.id`,
-    [id],
+    [id, usuarioId],
   );
   const numeros = calcularNumerosReais(
     itens.map((i) => ({ ...i, custo_unitario: Number(i.custo_unitario), preco_venda: Number(i.preco_venda) })),
@@ -77,11 +78,12 @@ export function rotasPrevisao(pool: pg.Pool, deps: Dependencias): Router {
 
   // RN9: bases da semana por produto e no total, para a prévia do evento. Não chama o LLM.
   // Com histórico insuficiente (RN3) responde 200 com `historico_suficiente: false`: a recusa acontece só ao gerar.
-  rotas.get('/previsao/base', async (_req, res) => {
+  rotas.get('/previsao/base', exigirLogin, async (req, res) => {
+    const usuarioId = usuarioDaSessao(req);
     const hoje = hojeSaoPaulo(deps.agora());
     let historico;
     try {
-      historico = await consultarHistorico(pool, hoje);
+      historico = await consultarHistorico(pool, usuarioId, hoje);
     } catch (erro) {
       console.error('falha ao consultar a base da semana:', erro instanceof Error ? erro.message : String(erro));
       // C11: falha de banco na consulta usa a mesma mensagem controlada.
@@ -98,7 +100,8 @@ export function rotasPrevisao(pool: pg.Pool, deps: Dependencias): Router {
   });
 
   // O rate limit (seção 7.4, C20) é montado em app.ts, antes do parser de JSON.
-  rotas.post('/previsao', async (req, res) => {
+  rotas.post('/previsao', exigirLogin, async (req, res) => {
+    const usuarioId = usuarioDaSessao(req);
     // RN5: o evento é validado antes de qualquer outra coisa.
     const { evento } = validar(corpoPrevisaoSchema, req.body ?? {});
 
@@ -106,7 +109,7 @@ export function rotasPrevisao(pool: pg.Pool, deps: Dependencias): Router {
     const hoje = hojeSaoPaulo(deps.agora());
     let dias: number;
     try {
-      dias = await contarDiasComRegistro(pool, hoje);
+      dias = await contarDiasComRegistro(pool, usuarioId, hoje);
     } catch (erro) {
       // C11: falha de banco na consulta vira 503 controlado, e o processo segue atendendo.
       console.error('falha ao contar os dias com registro:', erro instanceof Error ? erro.message : String(erro));
@@ -129,6 +132,7 @@ export function rotasPrevisao(pool: pg.Pool, deps: Dependencias): Router {
 
     const resultado = await executarAgente({
       pool,
+      usuarioId,
       llm,
       evento,
       hoje,
@@ -140,7 +144,7 @@ export function rotasPrevisao(pool: pg.Pool, deps: Dependencias): Router {
     // A previsão já está gravada; a resposta é lida do banco para mostrar exatamente o que foi salvo.
     let previsao;
     try {
-      previsao = await carregarPrevisao(pool, resultado.previsao_id);
+      previsao = await carregarPrevisao(pool, usuarioId, resultado.previsao_id);
     } catch (erro) {
       console.error('falha ao ler a previsão salva:', erro instanceof Error ? erro.message : String(erro));
       throw new ErroApi('servico_indisponivel', MENSAGEM_ERRO_INFRA);

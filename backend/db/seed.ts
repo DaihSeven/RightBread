@@ -55,15 +55,23 @@ export async function garantirContaDemo(pool: pg.Pool, env: NodeJS.ProcessEnv = 
   );
 }
 
-// Só insere produtos se produtos estiver vazia. Devolve true se inseriu.
+// Só insere o catálogo se a conta de demonstração não tiver produtos (RN15: o catálogo é dela; uma conta nova nasce
+// sem produtos). Devolve true se inseriu.
 export async function semear(pool: pg.Pool, hoje: string = hojeSaoPaulo()): Promise<boolean> {
   await garantirContaDemo(pool);
+  const { rows: contas } = await pool.query<{ id: number }>('select id from usuarios where lower(email) = lower($1)', [DEMO_EMAIL]);
+  const demoId = contas[0]?.id;
+  if (demoId === undefined) {
+    // A migration 003 sempre reserva a conta; sem ela não há dono para o catálogo, e semear sem dono é proibido.
+    console.warn('db:seed: conta de demonstração inexistente, catálogo não semeado.');
+    return false;
+  }
 
   const client = await pool.connect();
   try {
     await client.query('begin');
     await client.query('lock table produtos in exclusive mode');
-    const { rows } = await client.query<{ total: string }>('select count(*) as total from produtos');
+    const { rows } = await client.query<{ total: string }>('select count(*) as total from produtos where usuario_id = $1', [demoId]);
     if (Number(rows[0]?.total) > 0) {
       await client.query('rollback');
       return false;
@@ -76,8 +84,8 @@ export async function semear(pool: pg.Pool, hoje: string = hojeSaoPaulo()): Prom
 
     for (const p of PRODUTOS) {
       const { rows: criado } = await client.query<{ id: number }>(
-        'insert into produtos (nome, custo_unitario, preco_venda) values ($1, $2, $3) returning id',
-        [p.nome, p.custo, p.preco],
+        'insert into produtos (usuario_id, nome, custo_unitario, preco_venda) values ($1, $2, $3, $4) returning id',
+        [demoId, p.nome, p.custo, p.preco],
       );
       const id = criado[0]!.id;
       for (let i = DIAS_DE_VENDAS - 1; i >= 0; i--) {
@@ -91,9 +99,9 @@ export async function semear(pool: pg.Pool, hoje: string = hojeSaoPaulo()): Prom
     }
 
     await client.query(
-      `insert into vendas (produto_id, data, quantidade)
-       select * from unnest($1::int[], $2::date[], $3::int[])`,
-      [produtoIds, datas, quantidades],
+      `insert into vendas (usuario_id, produto_id, data, quantidade)
+       select $4, * from unnest($1::int[], $2::date[], $3::int[])`,
+      [produtoIds, datas, quantidades, demoId],
     );
     await client.query('commit');
     return true;
@@ -112,7 +120,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     console.log(
       inseriu
         ? `db:seed: ${PRODUTOS.length} produtos e ${DIAS_DE_VENDAS} dias de vendas inseridos`
-        : 'db:seed: produtos não está vazia, nada inserido',
+        : 'db:seed: a conta de demonstração já tem produtos, nada inserido',
     );
   } catch (erro) {
     console.error('db:seed falhou:', erro instanceof Error ? erro.message : erro);
