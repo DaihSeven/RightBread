@@ -31,10 +31,10 @@ function inicioDaJanela(hoje: string, dias: number): string {
 }
 
 // RN3: dias com registro (data com ao menos uma venda gravada, mesmo que com quantidade 0) na janela.
-export async function contarDiasComRegistro(pool: pg.Pool, hoje: string, dias = DIAS_PADRAO): Promise<number> {
+export async function contarDiasComRegistro(pool: pg.Pool, usuarioId: number, hoje: string, dias = DIAS_PADRAO): Promise<number> {
   const { rows } = await pool.query<{ total: string }>(
-    'select count(distinct data) as total from vendas where data between $1::date and $2::date',
-    [inicioDaJanela(hoje, dias), hoje],
+    'select count(distinct data) as total from vendas where usuario_id = $1 and data between $2::date and $3::date',
+    [usuarioId, inicioDaJanela(hoje, dias), hoje],
   );
   return Number(rows[0]!.total);
 }
@@ -51,14 +51,14 @@ type LinhaVenda = {
 const arredondar2 = (n: number) => Math.round(n * 100) / 100;
 
 // RN4: base da semana por produto na janela de `dias` dias terminando em `hoje`.
-export async function consultarHistorico(pool: pg.Pool, hoje: string, dias = DIAS_PADRAO): Promise<Historico> {
+export async function consultarHistorico(pool: pg.Pool, usuarioId: number, hoje: string, dias = DIAS_PADRAO): Promise<Historico> {
   const inicio = inicioDaJanela(hoje, dias);
   const { rows } = await pool.query<LinhaVenda>(
     `select p.id as produto_id, p.nome, p.custo_unitario, p.preco_venda, v.data::text as data, v.quantidade
-       from vendas v join produtos p on p.id = v.produto_id
-      where v.data between $1::date and $2::date
+       from vendas v join produtos p on p.id = v.produto_id and p.usuario_id = v.usuario_id
+      where v.usuario_id = $1 and v.data between $2::date and $3::date
       order by p.id, v.data`,
-    [inicio, hoje],
+    [usuarioId, inicio, hoje],
   );
 
   const datas = new Set(rows.map((r) => r.data));

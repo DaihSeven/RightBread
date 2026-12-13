@@ -1,7 +1,8 @@
-import request from 'supertest';
 import type pg from 'pg';
 import { afterAll, beforeEach, expect, test } from 'vitest';
 import { chamadaTool, criarLlmFake } from '../backend/agent/llm/fake';
+import { criarApp } from '../backend/app';
+import { criarPadeiroLogado, type PadeiroLogado } from '../tests/helpers/auth';
 import { contarPrevisoes, limparTabelas, poolComFalha, poolDeTeste } from '../tests/helpers/banco';
 import { appComLlm, criarHistorico, criarRegistroEmMemoria, itensDePrevisao } from '../tests/helpers/agente';
 
@@ -9,10 +10,12 @@ import { appComLlm, criarHistorico, criarRegistroEmMemoria, itensDePrevisao } fr
 // Banco falhando ao salvar: 503 controlado, e a requisição seguinte funciona.
 
 let pool: pg.Pool;
+let padeiro: PadeiroLogado;
 
 beforeEach(async () => {
   pool ??= poolDeTeste();
   await limparTabelas(pool);
+  padeiro = await criarPadeiroLogado(criarApp(pool, { limiteAuthPor15Min: 1000, limitePrevisaoPorHora: 1000 }));
 });
 
 afterAll(async () => {
@@ -20,7 +23,7 @@ afterAll(async () => {
 });
 
 test('eval 7 erro_infra_nao_derruba (C11): banco falhando ao salvar responde 503 e a requisição seguinte funciona', async () => {
-  const { produtos, base } = await criarHistorico(pool);
+  const { produtos, base } = await criarHistorico(pool, padeiro.usuarioId);
   let bancoFalhando = true;
   const poolInstavel = poolComFalha(pool, (sql) => bancoFalhando && /insert into previsoes/i.test(sql));
   const registro = criarRegistroEmMemoria();
@@ -34,7 +37,7 @@ test('eval 7 erro_infra_nao_derruba (C11): banco falhando ao salvar responde 503
     registro,
   );
 
-  const falha = await request(app).post('/previsao').send({ evento: { efeito: 'nenhum' } });
+  const falha = await padeiro.em(app).post('/previsao').send({ evento: { efeito: 'nenhum' } });
 
   expect(falha.status).toBe(503);
   expect(falha.body.erro.codigo).toBe('servico_indisponivel');
@@ -44,7 +47,7 @@ test('eval 7 erro_infra_nao_derruba (C11): banco falhando ao salvar responde 503
 
   // O processo continua de pé: com o banco de volta, a próxima requisição salva a previsão.
   bancoFalhando = false;
-  const sucesso = await request(app).post('/previsao').send({ evento: { efeito: 'nenhum' } });
+  const sucesso = await padeiro.em(app).post('/previsao').send({ evento: { efeito: 'nenhum' } });
 
   expect(sucesso.status).toBe(200);
   expect(sucesso.body.status).toBe('pendente');

@@ -1,9 +1,10 @@
-import request from 'supertest';
 import type pg from 'pg';
 import { afterAll, beforeEach, describe, expect, test } from 'vitest';
 import { chamadaTool, criarLlmFake, respostaTexto } from '../backend/agent/llm/fake';
 import type { Evento } from '../backend/validacao';
 import { appComLlm, criarHistorico, criarRegistroEmMemoria, type ProdutoDeTeste } from './helpers/agente';
+import { criarApp } from '../backend/app';
+import { criarPadeiroLogado, type PadeiroLogado } from './helpers/auth';
 import { contarPrevisoes, limparTabelas, poolDeTeste } from './helpers/banco';
 
 // C5 (RN5): com efeito e percentual, só é aceita a previsão cuja variação total fica a ±5 pontos percentuais do valor
@@ -11,12 +12,14 @@ import { contarPrevisoes, limparTabelas, poolDeTeste } from './helpers/banco';
 // gravado. Histórico: 2 produtos com base 70 cada, soma das bases 140 (1 ponto percentual = 1,4 unidade).
 
 let pool: pg.Pool;
+let padeiro: PadeiroLogado;
 let produtos: ProdutoDeTeste[];
 
 beforeEach(async () => {
   pool ??= poolDeTeste();
   await limparTabelas(pool);
-  ({ produtos } = await criarHistorico(pool));
+  padeiro = await criarPadeiroLogado(criarApp(pool, { limiteAuthPor15Min: 1000 }));
+  ({ produtos } = await criarHistorico(pool, padeiro.usuarioId));
 });
 
 afterAll(async () => {
@@ -45,7 +48,7 @@ async function tentarSalvar(evento: Evento, soma: number) {
       ]),
     registro,
   );
-  const resposta = await request(app).post('/previsao').send({ evento });
+  const resposta = await padeiro.em(app).post('/previsao').send({ evento });
   const salvamento = registro.toolCalls.find((l) => l.tool === 'salvar_previsao')!;
   return { resposta, resultadoDaTool: salvamento.result };
 }

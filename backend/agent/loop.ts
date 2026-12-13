@@ -25,6 +25,8 @@ const PROMPT_PREVISAO = lerPrompt('previsao.md');
 
 export type EntradaAgente = {
   pool: pg.Pool;
+  // O padeiro da sessão (RN15). Vai só para o contexto das tools e para o log: nunca para o modelo.
+  usuarioId: number;
   llm: LlmClient;
   evento: Evento;
   hoje: string;
@@ -66,10 +68,10 @@ function descreverErro(erro: unknown): string {
 }
 
 export async function executarAgente(entrada: EntradaAgente): Promise<ResultadoAgente> {
-  const { pool, llm, evento, hoje, semanaAlvo, registro } = entrada;
+  const { pool, usuarioId, llm, evento, hoje, semanaAlvo, registro } = entrada;
   const inicio = performance.now();
   const runId = randomUUID().slice(0, 8);
-  const contexto: ContextoTool = { pool, hoje, semanaAlvo, evento, ultimaConsulta: null };
+  const contexto: ContextoTool = { pool, usuarioId, hoje, semanaAlvo, evento, ultimaConsulta: null };
 
   let iteracoes = 0;
   let tokensIn = 0;
@@ -159,6 +161,7 @@ export async function executarAgente(entrada: EntradaAgente): Promise<ResultadoA
     const precos = entrada.precos ?? { entrada: 0, saida: 0 };
     registro.resumo({
       run_id: runId,
+      usuario_id: usuarioId,
       iteracoes,
       tokens_in: tokensIn,
       tokens_out: tokensOut,

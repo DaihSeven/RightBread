@@ -1,7 +1,8 @@
-import request from 'supertest';
 import type pg from 'pg';
 import { afterAll, beforeEach, expect, test } from 'vitest';
 import { chamadaTool, criarLlmFake, type LlmFake } from '../backend/agent/llm/fake';
+import { criarApp } from '../backend/app';
+import { criarPadeiroLogado, type PadeiroLogado } from '../tests/helpers/auth';
 import { contarPrevisoes, limparTabelas, poolDeTeste } from '../tests/helpers/banco';
 import { appComLlm, criarHistorico, criarRegistroEmMemoria } from '../tests/helpers/agente';
 
@@ -9,10 +10,12 @@ import { appComLlm, criarHistorico, criarRegistroEmMemoria } from '../tests/help
 // Modelo que chama consultar_historico sem nunca parar: o loop para na 6ª iteração, com erro controlado e nada gravado.
 
 let pool: pg.Pool;
+let padeiro: PadeiroLogado;
 
 beforeEach(async () => {
   pool ??= poolDeTeste();
   await limparTabelas(pool);
+  padeiro = await criarPadeiroLogado(criarApp(pool, { limiteAuthPor15Min: 1000, limitePrevisaoPorHora: 1000 }));
 });
 
 afterAll(async () => {
@@ -20,7 +23,7 @@ afterAll(async () => {
 });
 
 test('eval 4 parada_limite_iteracoes (C10): para na 6ª iteração com erro controlado e sem gravar', async () => {
-  await criarHistorico(pool);
+  await criarHistorico(pool, padeiro.usuarioId);
   let llm: LlmFake | undefined;
   const registro = criarRegistroEmMemoria();
   const app = appComLlm(
@@ -29,7 +32,7 @@ test('eval 4 parada_limite_iteracoes (C10): para na 6ª iteração com erro cont
     registro,
   );
 
-  const resposta = await request(app).post('/previsao').send({ evento: { efeito: 'nenhum' } });
+  const resposta = await padeiro.em(app).post('/previsao').send({ evento: { efeito: 'nenhum' } });
 
   expect(resposta.status).toBe(503);
   expect(resposta.body.erro.codigo).toBe('servico_indisponivel');

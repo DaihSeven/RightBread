@@ -38,6 +38,28 @@ const EPSILON = 1e-9;
 
 const pct = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(1).replace('.', ',')}%`;
 
+// V7 (seção 6.3, RN15): todo produto_id é do padeiro logado. Roda antes da V3. A mensagem é a mesma para um id que
+// não existe e para um de outro padeiro, para não revelar que o id existe nem de quem é.
+const INT4_MAX = 2_147_483_647;
+
+async function validarDono(dados: Entrada, contexto: ContextoTool): Promise<string | null> {
+  const ids = [...new Set(dados.itens.map((i) => i.produto_id))];
+  // Só ids representáveis em int4 vão ao banco: o cast `::int[]` lançaria com um id maior (e viraria 503). Os demais
+  // não existem em nenhum catálogo e contam como inexistentes, com a mesma mensagem.
+  const consultaveis = ids.filter((id) => id >= 1 && id <= INT4_MAX);
+  const proprios = new Set<number>();
+  if (consultaveis.length > 0) {
+    const { rows } = await contexto.pool.query<{ id: number }>(
+      'select id from produtos where usuario_id = $1 and id = any($2::int[])',
+      [contexto.usuarioId, consultaveis],
+    );
+    for (const r of rows) proprios.add(r.id);
+  }
+  const invalidos = ids.filter((id) => !proprios.has(id));
+  if (invalidos.length === 0) return null;
+  return `Estes produto_id não existem no catálogo: ${invalidos.join(', ')}. Use só os produtos devolvidos por consultar_historico.`;
+}
+
 // V3 a V6 (seção 6.3), nesta ordem. Devolve a mensagem para o modelo corrigir ou null se tudo vale.
 function validarRegras(dados: Entrada, contexto: ContextoTool): string | null {
   const produtos = contexto.ultimaConsulta!.vendas_por_produto;
@@ -112,6 +134,9 @@ export const salvarPrevisaoTool: Tool<typeof entrada, typeof saida> = {
     // V2: schema Zod.
     const lidos = lerArgumentos(entrada, argumentos);
     if (!lidos.ok) return { erro: lidos.erro };
+    // V7 (antes da V3).
+    const erroDono = await validarDono(lidos.dados, contexto);
+    if (erroDono) return { erro: erroDono };
     // V3 a V6.
     const erro = validarRegras(lidos.dados, contexto);
     if (erro) return { erro };
@@ -128,16 +153,19 @@ async function gravar(dados: Entrada, contexto: ContextoTool): Promise<Saida> {
   try {
     await client.query('begin');
     const { rows } = await client.query<{ id: number }>(
-      `insert into previsoes (semana_alvo, evento_descricao, evento_efeito, evento_percentual, confianca_geral)
-       values ($1, $2, $3, $4, $5) returning id`,
-      [contexto.semanaAlvo, evento.descricao ?? null, evento.efeito, evento.percentual ?? null, dados.confianca_geral],
+      `insert into previsoes (usuario_id, semana_alvo, evento_descricao, evento_efeito, evento_percentual, confianca_geral)
+       values ($1, $2, $3, $4, $5, $6) returning id`,
+      [contexto.usuarioId, contexto.semanaAlvo, evento.descricao ?? null, evento.efeito, evento.percentual ?? null, dados.confianca_geral],
     );
     const previsaoId = rows[0]!.id;
     const produtos = dados.itens.map((i) => porId.get(i.produto_id)!);
-    await client.query(
+    // Defesa em profundidade além da V7: só entram itens de produto do padeiro (join com usuario_id).
+    const gravados = await client.query(
       `insert into previsao_itens (previsao_id, produto_id, base_semana, quantidade_sugerida, justificativa, custo_unitario, preco_venda)
-       select $1, p, b, q, j, c, v
-         from unnest($2::int[], $3::int[], $4::int[], $5::text[], $6::numeric[], $7::numeric[]) as t(p, b, q, j, c, v)`,
+       select $1, t.p, t.b, t.q, t.j, t.c, t.v
+         from unnest($2::int[], $3::int[], $4::int[], $5::text[], $6::numeric[], $7::numeric[]) with ordinality as t(p, b, q, j, c, v, n)
+         join produtos pr on pr.id = t.p and pr.usuario_id = $8
+        order by t.n`, // a ordem dos itens da previsão é a que o modelo enviou
       [
         previsaoId,
         dados.itens.map((i) => i.produto_id),
@@ -146,8 +174,11 @@ async function gravar(dados: Entrada, contexto: ContextoTool): Promise<Saida> {
         dados.itens.map((i) => i.justificativa),
         produtos.map((p) => p.custo_unitario),
         produtos.map((p) => p.preco_venda),
+        contexto.usuarioId,
       ],
     );
+    // Não deve acontecer (a V7 já barrou); se acontecer, desfaz tudo em vez de gravar uma previsão incompleta.
+    if (gravados.rowCount !== dados.itens.length) throw new Error('item de previsão barrado pelo filtro de dono');
     await client.query('commit');
     return { previsao_id: previsaoId, status: 'pendente' };
   } catch (erro) {

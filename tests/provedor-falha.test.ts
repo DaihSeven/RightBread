@@ -1,4 +1,3 @@
-import request from 'supertest';
 import type pg from 'pg';
 import { afterAll, beforeEach, describe, expect, test } from 'vitest';
 import { chamadaTool, criarLlmFake, respostaTexto } from '../backend/agent/llm/fake';
@@ -7,6 +6,8 @@ import { ESPERAS_PADRAO_MS, ProvedoresIndisponiveis, RouterLlmClient } from '../
 import { ErroProvedor, type MensagemChat } from '../backend/agent/llm/tipos';
 import { MENSAGEM_PROVEDOR_INDISPONIVEL } from '../backend/agent/loop';
 import { appComLlm, criarHistorico, criarRegistroEmMemoria, itensDePrevisao } from './helpers/agente';
+import { criarApp } from '../backend/app';
+import { criarPadeiroLogado, type PadeiroLogado } from './helpers/auth';
 import { contarPrevisoes, limparTabelas, poolDeTeste } from './helpers/banco';
 
 // C12: limite de uso (429), erro de servidor ou tempo esgotado => até 3 novas tentativas com espera crescente,
@@ -285,20 +286,22 @@ describe('C12: cliente openai-compatible', () => {
 
 describe('C12: de ponta a ponta em POST /previsao', () => {
   let pool: pg.Pool;
+let padeiro: PadeiroLogado;
 
   beforeEach(async () => {
     pool ??= poolDeTeste();
     await limparTabelas(pool);
+  padeiro = await criarPadeiroLogado(criarApp(pool, { limiteAuthPor15Min: 1000 }));
   });
 
   afterAll(async () => {
     await pool?.end();
   });
 
-  const pedir = (app: ReturnType<typeof appComLlm>) => request(app).post('/previsao').send({ evento: { efeito: 'nenhum' } });
+  const pedir = (app: ReturnType<typeof appComLlm>) => padeiro.em(app).post('/previsao').send({ evento: { efeito: 'nenhum' } });
 
   test('C12: principal fora do ar: o reserva conclui a previsão, que fica ativo até o fim da execução', async () => {
-    const { produtos, base } = await criarHistorico(pool);
+    const { produtos, base } = await criarHistorico(pool, padeiro.usuarioId);
     const principal = criarLlmFake([erro503()], { repetirUltimo: true, provedor: 'gemini' });
     const reserva = criarLlmFake(
       [
@@ -324,7 +327,7 @@ describe('C12: de ponta a ponta em POST /previsao', () => {
   });
 
   test('C12: principal e reserva falham: 503 com a mensagem controlada e nada gravado', async () => {
-    await criarHistorico(pool);
+    await criarHistorico(pool, padeiro.usuarioId);
     const principal = criarLlmFake([erro429()], { repetirUltimo: true, provedor: 'gemini' });
     const reserva = criarLlmFake([erro503()], { repetirUltimo: true, provedor: 'groq' });
     const espera = esperaFalsa();
@@ -343,13 +346,13 @@ describe('C12: de ponta a ponta em POST /previsao', () => {
   });
 
   test('C12: principal com 404 e reserva fora do ar (5xx): o reserva faz o retry e o resultado é o 503 controlado', async () => {
-    await criarHistorico(pool);
+    await criarHistorico(pool, padeiro.usuarioId);
     const principal = criarLlmFake([new ErroProvedor('modelo inexistente', false, 404)], { repetirUltimo: true });
     const reserva = criarLlmFake([erro503()], { repetirUltimo: true });
     const espera = esperaFalsa();
     const app = appComLlm(pool, () => new RouterLlmClient(principal, reserva, { esperar: espera.esperar }));
 
-    const resposta = await request(app).post('/previsao').send({ evento: { efeito: 'nenhum' } });
+    const resposta = await padeiro.em(app).post('/previsao').send({ evento: { efeito: 'nenhum' } });
 
     expect(resposta.status).toBe(503);
     expect(resposta.body.erro.mensagem).toBe(MENSAGEM_PROVEDOR_INDISPONIVEL);
@@ -360,7 +363,7 @@ describe('C12: de ponta a ponta em POST /previsao', () => {
   });
 
   test('C12: sem reserva configurado, o principal esgotado também dá 503 controlado', async () => {
-    await criarHistorico(pool);
+    await criarHistorico(pool, padeiro.usuarioId);
     const principal = criarLlmFake([new ErroProvedor('tempo esgotado', true)], { repetirUltimo: true, provedor: 'gemini' });
     const registro = criarRegistroEmMemoria();
     const app = appComLlm(pool, () => new RouterLlmClient(principal, undefined, { esperar: esperaFalsa().esperar }), registro);
@@ -372,7 +375,7 @@ describe('C12: de ponta a ponta em POST /previsao', () => {
   });
 
   test('C12: configuração de LLM ausente responde 503 controlado, sem vazar variáveis', async () => {
-    await criarHistorico(pool);
+    await criarHistorico(pool, padeiro.usuarioId);
     const app = appComLlm(pool, () => {
       throw new Error('LLM_BASE_URL não definida.');
     });

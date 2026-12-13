@@ -1,19 +1,21 @@
-import request from 'supertest';
 import type pg from 'pg';
 import { afterAll, beforeEach, describe, expect, test } from 'vitest';
 import { criarApp } from '../backend/app';
 import { criarLlmFake } from '../backend/agent/llm/fake';
 import { MENSAGEM_ERRO_INFRA } from '../backend/agent/loop';
 import { AGORA, criarRegistroEmMemoria } from './helpers/agente';
+import { criarPadeiroLogado, type PadeiroLogado } from './helpers/auth';
 import { limparTabelas, poolComFalha, poolDeTeste } from './helpers/banco';
 
 // PATCH /previsoes/:id/aprovar (RN11).
 
 let pool: pg.Pool;
+let padeiro: PadeiroLogado;
 
 beforeEach(async () => {
   pool ??= poolDeTeste();
   await limparTabelas(pool);
+  padeiro = await criarPadeiroLogado(criarApp(pool, { limiteAuthPor15Min: 1000 }));
 });
 
 afterAll(async () => {
@@ -22,10 +24,10 @@ afterAll(async () => {
 
 const app = (p: pg.Pool = pool) => criarApp(p, { agora: () => AGORA, criarLlm: () => criarLlmFake([]), registro: criarRegistroEmMemoria() });
 
-async function criarPrevisao(status: 'pendente' | 'aprovado' = 'pendente'): Promise<number> {
+async function criarPrevisao(status: 'pendente' | 'aprovado' = 'pendente', usuarioId = padeiro.usuarioId): Promise<number> {
   const { rows } = await pool.query<{ id: number }>(
-    "insert into previsoes (semana_alvo, evento_efeito, confianca_geral, status) values ('2026-W50', 'nenhum', 'media', $1) returning id",
-    [status],
+    "insert into previsoes (usuario_id, semana_alvo, evento_efeito, confianca_geral, status) values ($2, '2026-W50', 'nenhum', 'media', $1) returning id",
+    [status, usuarioId],
   );
   return rows[0]!.id;
 }
@@ -39,7 +41,7 @@ describe('PATCH /previsoes/:id/aprovar', () => {
   test('C6 (RN11): muda a previsão pendente para aprovado e devolve a confirmação', async () => {
     const id = await criarPrevisao();
 
-    const resposta = await request(app()).patch(`/previsoes/${id}/aprovar`);
+    const resposta = await padeiro.em(app()).patch(`/previsoes/${id}/aprovar`);
 
     expect(resposta.status).toBe(200);
     expect(resposta.body).toEqual({ previsao_id: id, status: 'aprovado' });
@@ -50,7 +52,7 @@ describe('PATCH /previsoes/:id/aprovar', () => {
     const primeira = await criarPrevisao();
     const segunda = await criarPrevisao();
 
-    await request(app()).patch(`/previsoes/${segunda}/aprovar`);
+    await padeiro.em(app()).patch(`/previsoes/${segunda}/aprovar`);
 
     expect(await lerStatus()).toEqual({ [primeira]: 'pendente', [segunda]: 'aprovado' });
   });
@@ -61,7 +63,7 @@ describe('PATCH /previsoes/:id/aprovar', () => {
     const ler = () => pool.query('select xmin::text as versao, * from previsoes where id = $1', [id]);
     const antes = await ler();
 
-    const resposta = await request(app()).patch(`/previsoes/${id}/aprovar`);
+    const resposta = await padeiro.em(app()).patch(`/previsoes/${id}/aprovar`);
 
     expect(resposta.status).toBe(200);
     expect(resposta.body).toEqual({ previsao_id: id, status: 'aprovado' });
@@ -73,7 +75,7 @@ describe('PATCH /previsoes/:id/aprovar', () => {
     const id = await criarPrevisao();
     const servidor = app();
 
-    const respostas = await Promise.all(Array.from({ length: 5 }, () => request(servidor).patch(`/previsoes/${id}/aprovar`)));
+    const respostas = await Promise.all(Array.from({ length: 5 }, () => padeiro.em(servidor).patch(`/previsoes/${id}/aprovar`)));
 
     expect(respostas.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
     for (const r of respostas) expect(r.body).toEqual({ previsao_id: id, status: 'aprovado' });
@@ -81,18 +83,18 @@ describe('PATCH /previsoes/:id/aprovar', () => {
   });
 
   test('C6 (RN11): id inexistente responde 404 nao_encontrado', async () => {
-    const resposta = await request(app()).patch('/previsoes/999/aprovar');
+    const resposta = await padeiro.em(app()).patch('/previsoes/999/aprovar');
 
     expect(resposta.status).toBe(404);
     expect(resposta.body).toEqual({ erro: { codigo: 'nao_encontrado', mensagem: 'Previsão não encontrada.' } });
   });
 
-  test.each(['abc', '0', '-1', '1.5', '01', '2147483648', '99999999999'])(
+  test.each(['abc', '0', '-1', '1.5', '01', '2147483648', '99999999999', '9007199254740991'])(
     'C8: id inválido "%s" responde 422 validacao sem gravar nada',
     async (id) => {
       const existente = await criarPrevisao();
 
-      const resposta = await request(app()).patch(`/previsoes/${id}/aprovar`);
+      const resposta = await padeiro.em(app()).patch(`/previsoes/${id}/aprovar`);
 
       expect(resposta.status).toBe(422);
       expect(resposta.body.erro).toEqual({
@@ -118,14 +120,14 @@ describe('PATCH /previsoes/:id/aprovar', () => {
     const servidor = app(poolProprio);
 
     try {
-      const resposta = await request(servidor).patch(`/previsoes/${id}/aprovar`);
+      const resposta = await padeiro.em(servidor).patch(`/previsoes/${id}/aprovar`);
       expect(aquisicoes).toBe(2); // a falha aconteceu na transação, não na leitura rápida
       expect(resposta.status).toBe(503);
       expect(resposta.body).toEqual({ erro: { codigo: 'servico_indisponivel', mensagem: MENSAGEM_ERRO_INFRA } });
       expect(await lerStatus()).toEqual({ [id]: 'pendente' });
 
       // O cliente quebrado foi descartado; a próxima aprovação usa uma conexão nova.
-      const seguinte = await request(servidor).patch(`/previsoes/${id}/aprovar`);
+      const seguinte = await padeiro.em(servidor).patch(`/previsoes/${id}/aprovar`);
       expect(seguinte.status).toBe(200);
       expect(await lerStatus()).toEqual({ [id]: 'aprovado' });
     } finally {
@@ -139,12 +141,12 @@ describe('PATCH /previsoes/:id/aprovar', () => {
     const comFalha = poolComFalha(pool, (sql) => falhar && sql.includes('previsoes'));
     const servidor = app(comFalha);
 
-    const resposta = await request(servidor).patch(`/previsoes/${id}/aprovar`);
+    const resposta = await padeiro.em(servidor).patch(`/previsoes/${id}/aprovar`);
     expect(resposta.status).toBe(503);
     expect(resposta.body).toEqual({ erro: { codigo: 'servico_indisponivel', mensagem: MENSAGEM_ERRO_INFRA } });
 
     falhar = false;
-    const seguinte = await request(servidor).patch(`/previsoes/${id}/aprovar`);
+    const seguinte = await padeiro.em(servidor).patch(`/previsoes/${id}/aprovar`);
     expect(seguinte.status).toBe(200);
     expect(seguinte.body).toEqual({ previsao_id: id, status: 'aprovado' });
   });

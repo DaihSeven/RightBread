@@ -49,7 +49,7 @@ export const consultarHistoricoTool: Tool<typeof entrada, typeof saida> = {
   async executar(argumentos, contexto) {
     const lidos = lerArgumentos(entrada, argumentos);
     if (!lidos.ok) return { erro: lidos.erro };
-    const historico = await consultarHistorico(contexto.pool, contexto.hoje, lidos.dados.dias_retroativos);
+    const historico = await consultarHistorico(contexto.pool, contexto.usuarioId, contexto.hoje, lidos.dados.dias_retroativos);
     contexto.ultimaConsulta = historico;
     return historico;
   },

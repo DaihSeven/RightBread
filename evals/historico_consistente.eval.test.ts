@@ -1,5 +1,7 @@
 import type pg from 'pg';
 import { afterAll, beforeEach, describe, expect, test } from 'vitest';
+import { criarApp } from '../backend/app';
+import { criarPadeiroLogado, type PadeiroLogado } from '../tests/helpers/auth';
 import { limparTabelas, poolDeTeste } from '../tests/helpers/banco';
 import {
   criarHistoricoEstavel,
@@ -15,10 +17,12 @@ import {
 // Entrada: 30 dias estáveis, efeito nenhum. Passa se cada sugestão fica a ±25% da base do produto.
 
 let pool: pg.Pool;
+let padeiro: PadeiroLogado;
 
 beforeEach(async () => {
   pool ??= poolDeTeste();
   await limparTabelas(pool);
+  padeiro = await criarPadeiroLogado(criarApp(pool, { limiteAuthPor15Min: 1000, limitePrevisaoPorHora: 1000 }));
 });
 
 afterAll(async () => {
@@ -30,9 +34,9 @@ describe.skipIf(pularLive)('eval 1 historico_consistente (live)', () => {
     'eval 1 historico_consistente (C4): com 30 dias estáveis e sem evento, cada sugestão fica a ±25% da base',
     async () => {
       exigirConfiguracao();
-      const produtos = await criarHistoricoEstavel(pool);
+      const produtos = await criarHistoricoEstavel(pool, padeiro.usuarioId);
 
-      const { status, corpo, itens, registro } = await gerarPrevisaoLive(pool, { efeito: 'nenhum' });
+      const { status, corpo, itens, registro } = await gerarPrevisaoLive(pool, padeiro, { efeito: 'nenhum' });
 
       expect(status, JSON.stringify(corpo)).toBe(200);
       esperarSoAsDuasTools(registro);

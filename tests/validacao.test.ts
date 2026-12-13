@@ -4,6 +4,7 @@ import { afterAll, beforeEach, describe, expect, test } from 'vitest';
 import { criarApp } from '../backend/app';
 import { criarLlmFake } from '../backend/agent/llm/fake';
 import { criarRegistroEmMemoria } from './helpers/agente';
+import { criarPadeiroLogado, type PadeiroLogado } from './helpers/auth';
 import { contarLinhas, contarPrevisoes, criarProduto, limparTabelas, poolDeTeste } from './helpers/banco';
 
 // C8: dado inválido responde 422 (codigo "validacao") e não grava nada.
@@ -12,6 +13,7 @@ import { contarLinhas, contarPrevisoes, criarProduto, limparTabelas, poolDeTeste
 const AGORA = new Date('2026-12-05T15:00:00Z');
 
 let pool: pg.Pool;
+let padeiro: PadeiroLogado;
 let app: ReturnType<typeof criarApp>;
 let produtoId: number;
 
@@ -19,7 +21,8 @@ beforeEach(async () => {
   pool ??= poolDeTeste();
   app = criarApp(pool, { agora: () => AGORA });
   await limparTabelas(pool);
-  produtoId = await criarProduto(pool, { nome: 'Pão de queijo' });
+  padeiro = await criarPadeiroLogado(criarApp(pool, { limiteAuthPor15Min: 1000 }));
+  produtoId = await criarProduto(pool, padeiro.usuarioId, { nome: 'Pão de queijo' });
 });
 
 afterAll(async () => {
@@ -50,37 +53,37 @@ describe('POST /produtos', () => {
     ['custo ausente', { nome: 'Broa', preco_venda: 3 }],
     ['preço nulo', { ...produtoValido, preco_venda: null }],
   ])('C8: %s responde 422 e não grava', async (_descricao, corpo) => {
-    await esperar422(await request(app).post('/produtos').send(corpo));
+    await esperar422(await padeiro.em(app).post('/produtos').send(corpo));
     expect(await contarLinhas(pool)).toEqual({ produtos: 1, vendas: 0 });
   });
 
   test('C8: nome repetido responde 422 e não grava', async () => {
-    const resposta = await request(app).post('/produtos').send({ ...produtoValido, nome: 'Pão de queijo' });
+    const resposta = await padeiro.em(app).post('/produtos').send({ ...produtoValido, nome: 'Pão de queijo' });
     await esperar422(resposta);
     expect(resposta.body.erro.campos.nome).toMatch(/Já existe/);
     expect(await contarLinhas(pool)).toEqual({ produtos: 1, vendas: 0 });
   });
 
   test('C8: nome repetido com outra caixa e espaços nas pontas responde 422 e não grava', async () => {
-    await esperar422(await request(app).post('/produtos').send({ ...produtoValido, nome: '  PÃO DE QUEIJO ' }));
-    await esperar422(await request(app).post('/produtos').send({ ...produtoValido, nome: 'pão de queijo' }));
+    await esperar422(await padeiro.em(app).post('/produtos').send({ ...produtoValido, nome: '  PÃO DE QUEIJO ' }));
+    await esperar422(await padeiro.em(app).post('/produtos').send({ ...produtoValido, nome: 'pão de queijo' }));
     expect(await contarLinhas(pool)).toEqual({ produtos: 1, vendas: 0 });
   });
 
   test('C8: erro de campo vem junto do nome do campo', async () => {
-    const resposta = await request(app).post('/produtos').send({ nome: '', custo_unitario: -1, preco_venda: 2 });
+    const resposta = await padeiro.em(app).post('/produtos').send({ nome: '', custo_unitario: -1, preco_venda: 2 });
     await esperar422(resposta);
     expect(Object.keys(resposta.body.erro.campos).sort()).toEqual(['custo_unitario', 'nome']);
   });
 
   test('C8: corpo que não é JSON válido responde 422 e não grava', async () => {
-    const resposta = await request(app).post('/produtos').set('Content-Type', 'application/json').send('{"nome": ');
+    const resposta = await padeiro.em(app).post('/produtos').set('Content-Type', 'application/json').send('{"nome": ');
     await esperar422(resposta);
     expect(await contarLinhas(pool)).toEqual({ produtos: 1, vendas: 0 });
   });
 
   test('C8: corpo acima de 100 KB responde 422 e não grava', async () => {
-    const resposta = await request(app)
+    const resposta = await padeiro.em(app)
       .post('/produtos')
       .send({ ...produtoValido, nome: 'x'.repeat(110 * 1024) });
     await esperar422(resposta);
@@ -98,7 +101,7 @@ describe('POST /vendas', () => {
     ['quantidade nula', null],
     ['quantidade acima de 100000', 100001],
   ])('C8: %s responde 422 e não grava', async (_descricao, quantidade) => {
-    const resposta = await request(app)
+    const resposta = await padeiro.em(app)
       .post('/vendas')
       .send({ data: '2026-12-04', itens: [{ produto_id: produtoId, quantidade }, ...itensValidos().map((i) => ({ ...i, produto_id: i.produto_id + 1000 }))] });
     await esperar422(resposta);
@@ -113,15 +116,15 @@ describe('POST /vendas', () => {
     ['data futura (amanhã)', '2026-12-06'],
     ['data futura (ano que vem)', '2027-01-01'],
   ])('C8: %s responde 422 e não grava', async (_descricao, data) => {
-    await esperar422(await request(app).post('/vendas').send({ data, itens: itensValidos() }));
+    await esperar422(await padeiro.em(app).post('/vendas').send({ data, itens: itensValidos() }));
     expect(await contarLinhas(pool)).toEqual({ produtos: 1, vendas: 0 });
   });
 
   test('C8: data de amanhã em UTC mas ainda hoje em São Paulo é aceita; a de amanhã em São Paulo não', async () => {
     // 23:30 do dia 5 em São Paulo já é dia 6 em UTC.
     const noite = criarApp(pool, { agora: () => new Date('2026-12-06T02:30:00Z') });
-    await esperar422(await request(noite).post('/vendas').send({ data: '2026-12-06', itens: itensValidos() }));
-    expect((await request(noite).post('/vendas').send({ data: '2026-12-05', itens: itensValidos() })).status).toBe(200);
+    await esperar422(await padeiro.em(noite).post('/vendas').send({ data: '2026-12-06', itens: itensValidos() }));
+    expect((await padeiro.em(noite).post('/vendas').send({ data: '2026-12-05', itens: itensValidos() })).status).toBe(200);
   });
 
   test.each([
@@ -133,13 +136,13 @@ describe('POST /vendas', () => {
     ['produto_id não inteiro', [{ produto_id: 1.5, quantidade: 1 }]],
     ['item sem produto_id', [{ quantidade: 1 }]],
   ])('C8: %s responde 422 e não grava', async (_descricao, itens) => {
-    await esperar422(await request(app).post('/vendas').send({ data: '2026-12-04', itens }));
+    await esperar422(await padeiro.em(app).post('/vendas').send({ data: '2026-12-04', itens }));
     expect(await contarLinhas(pool)).toEqual({ produtos: 1, vendas: 0 });
   });
 
   test('C8: um item inválido no lote impede a gravação dos itens válidos', async () => {
-    const outro = await criarProduto(pool, { nome: 'Broa' });
-    const resposta = await request(app)
+    const outro = await criarProduto(pool, padeiro.usuarioId, { nome: 'Broa' });
+    const resposta = await padeiro.em(app)
       .post('/vendas')
       .send({
         data: '2026-12-04',
@@ -154,7 +157,7 @@ describe('POST /vendas', () => {
   });
 
   test('C8: corpo ausente responde 422 e não grava', async () => {
-    await esperar422(await request(app).post('/vendas'));
+    await esperar422(await padeiro.em(app).post('/vendas'));
     expect(await contarLinhas(pool)).toEqual({ produtos: 1, vendas: 0 });
   });
 });
@@ -175,7 +178,7 @@ describe('POST /previsao', () => {
     });
   });
 
-  const enviar = (evento: unknown) => request(appPrevisao).post('/previsao').send({ evento });
+  const enviar = (evento: unknown) => padeiro.em(appPrevisao).post('/previsao').send({ evento });
 
   test.each([
     ['evento com 201 caracteres', { descricao: 'a'.repeat(201), efeito: 'nenhum' }],
@@ -205,7 +208,7 @@ describe('POST /previsao', () => {
   });
 
   test('C8: corpo que não é objeto responde 422', async () => {
-    await esperar422(await request(appPrevisao).post('/previsao').send([1, 2]));
+    await esperar422(await padeiro.em(appPrevisao).post('/previsao').send([1, 2]));
   });
 
   test.each([

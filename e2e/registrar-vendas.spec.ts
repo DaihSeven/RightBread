@@ -5,15 +5,16 @@ import { entrarComoPadeiroNovo } from './helpers/auth';
 const pool = poolDeTeste();
 const DATA = '2026-01-15'; // no passado, para nunca virar "data futura"
 
+let usuarioId: number;
 let pao: number;
 let broa: number;
 
 test.beforeEach(async ({ page }) => {
   await limparTabelas(pool);
   await limparUsuarios(pool);
-  await entrarComoPadeiroNovo(page);
-  pao = await criarProduto(pool, { nome: 'Pão francês' });
-  broa = await criarProduto(pool, { nome: 'Broa de milho' });
+  ({ usuarioId } = await entrarComoPadeiroNovo(page));
+  pao = await criarProduto(pool, usuarioId, { nome: 'Pão francês' });
+  broa = await criarProduto(pool, usuarioId, { nome: 'Broa de milho' });
 });
 
 test.afterAll(async () => {
@@ -51,8 +52,8 @@ test('C2: campo em branco fica sem registro e não entra no total', async ({ pag
 });
 
 test('C2: salvar uma data já registrada substitui os produtos enviados e mantém os demais', async ({ page }) => {
-  await criarVenda(pool, { produto_id: pao, data: DATA, quantidade: 100 });
-  await criarVenda(pool, { produto_id: broa, data: DATA, quantidade: 40 });
+  await criarVenda(pool, usuarioId, { produto_id: pao, data: DATA, quantidade: 100 });
+  await criarVenda(pool, usuarioId, { produto_id: broa, data: DATA, quantidade: 40 });
 
   await abrirRegistrarVendas(page);
   await page.getByLabel('Data').fill(DATA);

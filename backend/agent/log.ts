@@ -12,6 +12,8 @@ export type LinhaToolCall = {
 
 export type LinhaResumo = {
   run_id: string;
+  // Número do padeiro (RN15). Nunca e-mail, senha ou token (seção 6.8).
+  usuario_id: number;
   iteracoes: number;
   tokens_in: number;
   tokens_out: number;

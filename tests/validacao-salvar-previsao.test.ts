@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import { z } from 'zod';
 import { afterAll, beforeEach, describe, expect, test } from 'vitest';
 import { consultarHistoricoTool } from '../backend/agent/tools/consultar_historico';
 import { DEFINICOES_LLM, TOOLS } from '../backend/agent/tools';
@@ -6,18 +7,22 @@ import { salvarPrevisaoTool } from '../backend/agent/tools/salvar_previsao';
 import type { ContextoTool } from '../backend/agent/tools/tipos';
 import type { Evento } from '../backend/validacao';
 import { criarHistorico, HOJE, itensDePrevisao, type ProdutoDeTeste } from './helpers/agente';
+import { criarApp } from '../backend/app';
+import { criarPadeiroLogado, type PadeiroLogado } from './helpers/auth';
 import { contarPrevisoes, limparTabelas, poolComFalha, poolDeTeste } from './helpers/banco';
 
 // C9: argumentos de salvar_previsao que violam V1 a V6 voltam ao modelo como { erro }, sem gravar.
 // Histórico montado: 2 produtos com base 70 cada (soma das bases = 140), teto de cada um = 210.
 
 let pool: pg.Pool;
+let padeiro: PadeiroLogado;
 let produtos: ProdutoDeTeste[];
 
 beforeEach(async () => {
   pool ??= poolDeTeste();
   await limparTabelas(pool);
-  ({ produtos } = await criarHistorico(pool));
+  padeiro = await criarPadeiroLogado(criarApp(pool, { limiteAuthPor15Min: 1000 }));
+  ({ produtos } = await criarHistorico(pool, padeiro.usuarioId));
 });
 
 afterAll(async () => {
@@ -25,7 +30,7 @@ afterAll(async () => {
 });
 
 function contexto(evento: Evento = { efeito: 'nenhum' }, poolUsado: pg.Pool = pool): ContextoTool {
-  return { pool: poolUsado, hoje: HOJE, semanaAlvo: '2026-W50', evento, ultimaConsulta: null };
+  return { pool: poolUsado, usuarioId: padeiro.usuarioId, hoje: HOJE, semanaAlvo: '2026-W50', evento, ultimaConsulta: null };
 }
 
 async function comConsulta(evento?: Evento, poolUsado?: pg.Pool): Promise<ContextoTool> {
@@ -71,6 +76,96 @@ describe('C9: V2, schema da entrada', () => {
   });
 });
 
+describe('C18: V7, todo produto_id é do padeiro logado (roda antes da V3)', () => {
+  // O padeiro B tem produtos e vendas próprios; o A (o logado) tenta gravar com um produto_id do B.
+  async function produtoDeOutroPadeiro(): Promise<number> {
+    const outro = await criarPadeiroLogado(criarApp(pool, { limiteAuthPor15Min: 1000 }));
+    const { produtos: doOutro } = await criarHistorico(pool, outro.usuarioId, { nomes: ['Pão do outro'] });
+    return doOutro[0]!.id;
+  }
+
+  test('C18: produto_id de outro padeiro volta ao modelo como erro da V7 e não grava nada', async () => {
+    const alheio = await produtoDeOutroPadeiro();
+    const ctx = await comConsulta();
+    const itens = [doisItens(70, 70)[0], { produto_id: alheio, quantidade_sugerida: 70, justificativa: 'ok' }];
+
+    const resultado = await salvarPrevisaoTool.executar(args(itens), ctx);
+
+    expect(resultado).toEqual({ erro: `Estes produto_id não existem no catálogo: ${alheio}. Use só os produtos devolvidos por consultar_historico.` });
+    expect(await contarPrevisoes(pool)).toEqual({ previsoes: 0, itens: 0 });
+  });
+
+  test('C18: a V7 vem antes da V3: com um item do outro padeiro e um produto próprio faltando, o erro é o da V7', async () => {
+    const alheio = await produtoDeOutroPadeiro();
+    const ctx = await comConsulta();
+
+    const resultado = (await salvarPrevisaoTool.executar(
+      args([{ produto_id: alheio, quantidade_sugerida: 70, justificativa: 'ok' }]),
+      ctx,
+    )) as { erro: string };
+
+    expect(resultado.erro).toMatch(/não existem no catálogo/);
+    expect(resultado.erro).not.toMatch(/Faltam itens|não têm venda na consulta/);
+  });
+
+  test('C18: a mensagem não revela dono: é igual para um id de outro padeiro e para um id que não existe', async () => {
+    const alheio = await produtoDeOutroPadeiro();
+    const inexistente = alheio + 100000;
+    const ctx = await comConsulta();
+    const montar = (id: number) => args([doisItens(70, 70)[0], { produto_id: id, quantidade_sugerida: 70, justificativa: 'ok' }]);
+
+    const deOutro = ((await salvarPrevisaoTool.executar(montar(alheio), ctx)) as { erro: string }).erro;
+    const faltante = ((await salvarPrevisaoTool.executar(montar(inexistente), ctx)) as { erro: string }).erro;
+
+    expect(deOutro.replace(String(alheio), 'ID')).toBe(faltante.replace(String(inexistente), 'ID'));
+    expect(deOutro).not.toMatch(/outro|padeiro|dono|pertence|usuario/i);
+  });
+
+  test.each([['2147483648'], ['99999999999'], ['9007199254740991']])(
+    'C9/C18: produto_id %s (fora de int4) volta ao modelo como erro da V7, sem 503 e sem gravar',
+    async (grande) => {
+      const ctx = await comConsulta();
+      const id = Number(grande);
+      const itens = [doisItens(70, 70)[0], { produto_id: id, quantidade_sugerida: 70, justificativa: 'ok' }];
+
+      const resultado = (await salvarPrevisaoTool.executar(args(itens), ctx)) as { erro: string };
+
+      expect(resultado.erro).toBe(`Estes produto_id não existem no catálogo: ${id}. Use só os produtos devolvidos por consultar_historico.`);
+      expect(await contarPrevisoes(pool)).toEqual({ previsoes: 0, itens: 0 });
+    },
+  );
+
+  test('C9/C18: a mensagem para id fora de int4 é a mesma de um id inexistente dentro de int4', async () => {
+    const ctx = await comConsulta();
+    const montar = (id: number) => args([doisItens(70, 70)[0], { produto_id: id, quantidade_sugerida: 70, justificativa: 'ok' }]);
+    const grande = ((await salvarPrevisaoTool.executar(montar(2147483648), ctx)) as { erro: string }).erro;
+    const pequeno = ((await salvarPrevisaoTool.executar(montar(999999), ctx)) as { erro: string }).erro;
+    expect(grande.replace('2147483648', 'ID')).toBe(pequeno.replace('999999', 'ID'));
+  });
+
+  test('C9/C18: id fora de int4 junto com o produto próprio válido: só o inválido é citado e nada é gravado', async () => {
+    const ctx = await comConsulta();
+    const itens = [...doisItens(70, 70), { produto_id: 2147483648, quantidade_sugerida: 5, justificativa: 'ok' }];
+    const resultado = (await salvarPrevisaoTool.executar(args(itens), ctx)) as { erro: string };
+    expect(resultado.erro).toMatch(/: 2147483648\./);
+    expect(await contarPrevisoes(pool)).toEqual({ previsoes: 0, itens: 0 });
+  });
+
+  test('C18: com os produtos do próprio padeiro a V7 passa e a previsão é gravada com o dono dele', async () => {
+    await produtoDeOutroPadeiro(); // a existência de dados de outro padeiro não interfere
+    const resultado = await salvarPrevisaoTool.executar(args(doisItens(70, 70)), await comConsulta());
+    expect(resultado).toMatchObject({ status: 'pendente' });
+    const { rows } = await pool.query<{ usuario_id: number }>('select usuario_id from previsoes');
+    expect(rows).toEqual([{ usuario_id: padeiro.usuarioId }]);
+  });
+
+  test('C18: consultar_historico lê só as vendas do padeiro logado', async () => {
+    await produtoDeOutroPadeiro();
+    const resultado = (await consultarHistoricoTool.executar('{}', contexto())) as { vendas_por_produto: { produto: string }[] };
+    expect(resultado.vendas_por_produto.map((p) => p.produto).sort()).toEqual(produtos.map((p) => p.nome).sort());
+  });
+});
+
 describe('C9: V3, exatamente os produtos com venda, um item para cada', () => {
   test('C9: faltando um produto, a mensagem diz qual', async () => {
     await esperarErro(await comConsulta(), args([doisItens(70, 70)[0]]), new RegExp(`Faltam itens para: ${produtos[1]!.nome}`));
@@ -87,7 +182,7 @@ describe('C9: V3, exatamente os produtos com venda, um item para cada', () => {
   });
 
   test('C9: produto cadastrado sem venda no período não entra na previsão (RN6)', async () => {
-    const semVenda = await pool.query<{ id: number }>("insert into produtos (nome, custo_unitario, preco_venda) values ('Sem venda', 1, 2) returning id");
+    const semVenda = await pool.query<{ id: number }>("insert into produtos (usuario_id, nome, custo_unitario, preco_venda) values ($1, 'Sem venda', 1, 2) returning id", [padeiro.usuarioId]);
     const itens = [...doisItens(70, 70), { produto_id: semVenda.rows[0]!.id, quantidade_sugerida: 5, justificativa: 'ok' }];
     await esperarErro(await comConsulta(), args(itens), /não têm venda/);
   });
@@ -121,7 +216,7 @@ describe('C9: V5, sinal do efeito', () => {
   test('C9: soma igual à base é aceita nos dois sentidos, porque a RN5 diz "maior ou igual" e "menor ou igual"', async () => {
     expect(await salvarPrevisaoTool.executar(args(doisItens(70, 70)), await comConsulta({ efeito: 'aumenta' }))).toMatchObject({ status: 'pendente' });
     await limparTabelas(pool);
-    ({ produtos } = await criarHistorico(pool));
+    ({ produtos } = await criarHistorico(pool, padeiro.usuarioId));
     expect(await salvarPrevisaoTool.executar(args(doisItens(70, 70)), await comConsulta({ efeito: 'reduz' }))).toMatchObject({ status: 'pendente' });
   });
 
@@ -163,7 +258,7 @@ describe('C9: V6, variação total a ±5 pontos do percentual (RN5)', () => {
     const reduz20: Evento = { efeito: 'reduz', percentual: 20 };
     await esperarErro(await comConsulta(reduz20), args(doisItens(70, 70)), /entre -25,0% e -15,0%/);
     await limparTabelas(pool);
-    ({ produtos } = await criarHistorico(pool));
+    ({ produtos } = await criarHistorico(pool, padeiro.usuarioId));
     const ok = await salvarPrevisaoTool.executar(args(doisItens(56, 56)), await comConsulta(reduz20)); // −20%
     expect(ok).toMatchObject({ status: 'pendente' });
   });
@@ -242,6 +337,13 @@ describe('infra: definição das tools enviada ao modelo', () => {
     const propriedades = Object.keys((salvar.function.parameters as { properties: object }).properties);
     expect(propriedades.sort()).toEqual(['confianca_geral', 'itens']);
     expect(JSON.stringify(salvar.function.parameters)).not.toMatch(/semana_alvo|evento/);
+  });
+
+  test('C18: nenhuma tool aceita usuario_id nos argumentos (o schema enviado ao modelo não tem o campo)', () => {
+    for (const definicao of DEFINICOES_LLM) {
+      expect(JSON.stringify(definicao.function.parameters)).not.toMatch(/usuario/i);
+    }
+    for (const tool of TOOLS) expect(JSON.stringify(z.toJSONSchema(tool.entrada, { io: 'input' }))).not.toMatch(/usuario/i);
   });
 
   test('infra: os parâmetros não levam o campo $schema', () => {

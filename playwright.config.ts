@@ -18,7 +18,7 @@ export default defineConfig({
     {
       // O backend sobe com o banco de teste no lugar de DATABASE_URL e migra antes de atender.
       command: 'npm run db:migrate && npm start',
-      url: 'http://localhost:3000/produtos',
+      url: 'http://localhost:3000/health', // /produtos exige sessão (401), e o Playwright só aceita status < 400
       // Limites altos: a suíte inteira roda de um só IP e não pode esbarrar no rate limit do POST /previsao nem no
       // de acesso (cada teste cria um padeiro pelo POST /auth/cadastro); o C19 da tela é simulado com page.route.
       // SESSION_SECRET: a do ambiente (o CI injeta uma fixa de teste) ou, sem ela, um valor aleatório gerado a cada
