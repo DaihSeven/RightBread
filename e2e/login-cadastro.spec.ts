@@ -378,9 +378,11 @@ test('C16: um 401 atrasado de uma sessão antiga não derruba a sessão nova', a
   await page.getByRole('button', { name: 'Entrar' }).click();
   await esperarAreaLogada(page, emailNovo);
 
-  // O 401 da sessão antiga chega agora: a sessão nova continua.
+  // O 401 da sessão antiga chega agora: espera a resposta e dois quadros de renderização, e a sessão nova continua.
+  const resposta401 = page.waitForResponse((r) => r.url().includes('/produtos') && r.status() === 401);
   liberar();
-  await page.waitForTimeout(300);
+  await resposta401;
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   await esperarAreaLogada(page, emailNovo);
   await expect(page.getByText(AVISO_EXPIRADA)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Boas-vindas ao PãoCerto!' })).toHaveCount(0);
