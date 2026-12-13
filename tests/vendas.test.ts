@@ -119,4 +119,29 @@ describe('POST /vendas', () => {
     expect(resposta.body.erro.codigo).toBe('nao_encontrado');
     expect(await listarVendas(pool)).toEqual([]);
   });
+
+  test.each([['2147483648'], ['99999999999'], ['9007199254740991']])(
+    'C8: produto_id %s (fora de int4) responde 422 validacao, nunca 503, e não grava nada',
+    async (id) => {
+      const resposta = await padeiro.agent
+        .post('/vendas')
+        .send({ data: '2026-12-03', itens: [{ produto_id: pao, quantidade: 5 }, { produto_id: Number(id), quantidade: 1 }] });
+
+      expect(resposta.status).toBe(422);
+      expect(resposta.body.erro.codigo).toBe('validacao');
+      expect(await listarVendas(pool)).toEqual([]);
+    },
+  );
+
+  test('C8: o maior produto_id de int4 (2147483647) passa na validação e, sendo inexistente, responde 404', async () => {
+    const resposta = await padeiro.agent.post('/vendas').send({ data: '2026-12-03', itens: [{ produto_id: 2147483647, quantidade: 1 }] });
+    expect(resposta.status).toBe(404);
+    expect(resposta.body.erro.mensagem).toBe('Produto não encontrado: 2147483647.');
+  });
+
+  test('C2: um produto_id válido do padeiro continua gravando depois da validação de int4', async () => {
+    const resposta = await padeiro.agent.post('/vendas').send({ data: '2026-12-03', itens: [{ produto_id: pao, quantidade: 5 }] });
+    expect(resposta.status).toBe(200);
+    expect(await listarVendas(pool)).toEqual([{ produto_id: pao, data: '2026-12-03', quantidade: 5 }]);
+  });
 });

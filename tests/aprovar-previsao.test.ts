@@ -89,7 +89,7 @@ describe('PATCH /previsoes/:id/aprovar', () => {
     expect(resposta.body).toEqual({ erro: { codigo: 'nao_encontrado', mensagem: 'Previsão não encontrada.' } });
   });
 
-  test.each(['abc', '0', '-1', '1.5', '01', '2147483648', '99999999999'])(
+  test.each(['abc', '0', '-1', '1.5', '01', '2147483648', '99999999999', '9007199254740991'])(
     'C8: id inválido "%s" responde 422 validacao sem gravar nada',
     async (id) => {
       const existente = await criarPrevisao();

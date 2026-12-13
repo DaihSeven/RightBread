@@ -41,7 +41,9 @@ const itemVendaSchema = z.object({
   produto_id: z
     .number({ error: 'O produto deve ser informado.' })
     .int('O produto deve ser um número inteiro.')
-    .positive('O produto deve ser um número positivo.'),
+    .positive('O produto deve ser um número positivo.')
+    // int4: acima disso o cast `::int[]` da consulta lançaria e viraria 503; vira 422 como qualquer produto_id inválido.
+    .max(2_147_483_647, 'O produto deve ser um número inteiro válido.'),
   quantidade: z
     .number({ error: 'Quantidade deve ser um número inteiro maior ou igual a zero.' })
     .int('Quantidade deve ser um número inteiro maior ou igual a zero.')
