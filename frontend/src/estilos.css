@@ -412,6 +412,7 @@ tbody tr:last-child td { border-bottom: none; }
   font-size: 0.9rem;
   color: #fff;
 }
+.erro-saida { margin: 0.75rem var(--pad-x) 0; }
 .botao-sair {
   display: inline-flex;
   align-items: center;

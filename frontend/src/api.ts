@@ -21,7 +21,16 @@ export function registrarSessaoExpirada(callback: (() => void) | null): void {
   aoExpirarSessao = callback;
 }
 
+// Geração da sessão: cada chamada protegida guarda a geração ao iniciar, e um 401 só vale se a geração ainda for
+// a mesma. Assim a resposta atrasada de uma sessão antiga (já saída ou expirada) não derruba a sessão nova.
+// O App chama novaGeracaoDeSessao() em cada login, logout e expiração.
+let geracaoDaSessao = 0;
+export function novaGeracaoDeSessao(): void {
+  geracaoDaSessao += 1;
+}
+
 async function chamar<T>(caminho: string, init?: RequestInit, protegida = true): Promise<T> {
+  const geracaoAoIniciar = geracaoDaSessao;
   let resposta: Response;
   try {
     resposta = await fetch(caminho, init);
@@ -32,7 +41,14 @@ async function chamar<T>(caminho: string, init?: RequestInit, protegida = true):
     erro?: { mensagem?: string; campos?: Record<string, string>; codigo?: string };
   } | null;
   if (!resposta.ok) {
-    if (protegida && resposta.status === 401 && corpo?.erro?.codigo === 'nao_autenticado') aoExpirarSessao?.();
+    if (
+      protegida &&
+      resposta.status === 401 &&
+      corpo?.erro?.codigo === 'nao_autenticado' &&
+      geracaoAoIniciar === geracaoDaSessao
+    ) {
+      aoExpirarSessao?.();
+    }
     throw new ErroDeApi(
       corpo?.erro?.mensagem ?? 'Algo deu errado. Tente de novo.',
       corpo?.erro?.campos,

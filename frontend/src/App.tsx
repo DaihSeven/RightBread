@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { api, ErroDeApi, registrarSessaoExpirada, type Usuario } from './api';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, ErroDeApi, novaGeracaoDeSessao, registrarSessaoExpirada, type Usuario } from './api';
 import { IconeAviso, IconeSair, IconeTrigo } from './icones';
 import { Rodape } from './Rodape';
 import { Acesso } from './telas/Acesso';
@@ -20,13 +20,18 @@ type Sessao =
   | { situacao: 'verificando' }
   | { situacao: 'falha'; mensagem: string }
   | { situacao: 'anonimo'; aviso?: string }
-  | { situacao: 'logado'; usuario: Usuario };
+  | { situacao: 'logado'; usuario: Usuario; erroSaida?: string }
+  // "Sair" em andamento: a área logada continua na tela, sem abrir o acesso nem aceitar a expiração por 401.
+  | { situacao: 'saindo'; usuario: Usuario };
 
 const AVISO_SESSAO_EXPIRADA = 'Sua sessão expirou. Entre de novo.';
+const ERRO_SAIDA = 'Não foi possível sair. Tente de novo.';
 
 export function App() {
   const [sessao, setSessao] = useState<Sessao>({ situacao: 'verificando' });
   const [tentativa, setTentativa] = useState(0);
+  const sessaoAtual = useRef(sessao);
+  sessaoAtual.current = sessao;
 
   useEffect(() => {
     let ativo = true;
@@ -46,15 +51,33 @@ export function App() {
 
   // Ponto único: qualquer chamada protegida com 401 nao_autenticado volta à tela de acesso com o aviso.
   useEffect(() => {
-    registrarSessaoExpirada(() =>
-      setSessao((atual) => (atual.situacao === 'logado' ? { situacao: 'anonimo', aviso: AVISO_SESSAO_EXPIRADA } : atual)),
-    );
+    registrarSessaoExpirada(() => {
+      // Saindo ou já sem sessão: o 401 é ignorado (a saída decide sozinha para onde ir).
+      if (sessaoAtual.current.situacao !== 'logado') return;
+      novaGeracaoDeSessao();
+      setSessao({ situacao: 'anonimo', aviso: AVISO_SESSAO_EXPIRADA });
+    });
     return () => registrarSessaoExpirada(null);
   }, []);
 
+  const entrar = useCallback((usuario: Usuario) => {
+    novaGeracaoDeSessao();
+    setSessao({ situacao: 'logado', usuario });
+  }, []);
+
+  // O logout só leva ao acesso se o servidor confirmar que apagou o cookie. Se falhar (rede ou 5xx), a sessão
+  // continua valendo: o padeiro fica na área logada, vê o erro e pode tentar de novo.
   const sair = useCallback(async () => {
-    // Volta à tela de acesso mesmo se o logout falhar na rede; o estado das telas some porque elas desmontam.
-    await api.sair().catch(() => undefined);
+    const atual = sessaoAtual.current;
+    if (atual.situacao !== 'logado') return;
+    setSessao({ situacao: 'saindo', usuario: atual.usuario });
+    try {
+      await api.sair();
+    } catch {
+      setSessao({ situacao: 'logado', usuario: atual.usuario, erroSaida: ERRO_SAIDA });
+      return;
+    }
+    novaGeracaoDeSessao();
     setSessao({ situacao: 'anonimo' });
   }, []);
 
@@ -92,18 +115,27 @@ export function App() {
   if (sessao.situacao === 'anonimo') {
     return (
       <div className="app">
-        <Acesso aviso={sessao.aviso} aoEntrar={(usuario) => setSessao({ situacao: 'logado', usuario })} />
+        <Acesso aviso={sessao.aviso} aoEntrar={entrar} />
       </div>
     );
   }
 
   // key: trocar de padeiro (ou sair e entrar de novo) remonta tudo, sem sobrar produto nem previsão em memória.
-  return <AreaLogada key={sessao.usuario.id} usuario={sessao.usuario} aoSair={sair} />;
+  return (
+    <AreaLogada
+      key={sessao.usuario.id}
+      usuario={sessao.usuario}
+      saindo={sessao.situacao === 'saindo'}
+      erroSaida={sessao.situacao === 'logado' ? sessao.erroSaida : undefined}
+      aoSair={() => void sair()}
+    />
+  );
 }
 
-function AreaLogada({ usuario, aoSair }: { usuario: Usuario; aoSair: () => Promise<void> }) {
+type PropsAreaLogada = { usuario: Usuario; saindo: boolean; erroSaida?: string; aoSair: () => void };
+
+function AreaLogada({ usuario, saindo, erroSaida, aoSair }: PropsAreaLogada) {
   const [aba, setAba] = useState<IdAba>('catalogo');
-  const [saindo, setSaindo] = useState(false);
 
   return (
     <div className="app">
@@ -122,13 +154,10 @@ function AreaLogada({ usuario, aoSair }: { usuario: Usuario; aoSair: () => Promi
               type="button"
               className="botao-sair"
               disabled={saindo}
-              onClick={() => {
-                setSaindo(true);
-                void aoSair();
-              }}
+              onClick={aoSair}
             >
               <IconeSair />
-              Sair
+              {saindo ? 'Saindo…' : 'Sair'}
             </button>
           </div>
         </div>
@@ -151,6 +180,12 @@ function AreaLogada({ usuario, aoSair }: { usuario: Usuario; aoSair: () => Promi
           <path d="M0 22C120 6 260 4 400 18 540 32 680 30 800 20V0H0z" fill="url(#topo-onda-borda)" filter="url(#topo-onda-sombra)" />
         </svg>
       </header>
+      {erroSaida && (
+        <div className="caixa-erro-linha erro-saida" role="alert">
+          <IconeAviso />
+          <p>{erroSaida}</p>
+        </div>
+      )}
       <nav role="tablist" aria-label="Seções" className="abas">
         {ABAS.map((a) => (
           <button
