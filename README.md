@@ -19,8 +19,6 @@ O PãoCerto usa o histórico de vendas e o evento informado pelo dono para suger
 
 ## O produto
 
-![Tela principal do PãoCerto](https://github.com/user-attachments/assets/59c42b97-5d8c-4fcc-b6bf-461a56dfc716)
-
 O app tem autenticação por padeiro (cada conta vê apenas os próprios dados) e três telas principais:
 
 | Tela | O que o dono faz |
