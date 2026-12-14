@@ -2,16 +2,9 @@
 
 Previsão semanal de produção para padarias artesanais. O dono registra as vendas do dia, informa um evento da semana (um feriado, uma chuva, uma festa no bairro) e recebe, para cada produto, quanto produzir, quanto isso custa e quanto pode render.
 
-> **Aviso importante:** Projeto acadêmico. **Não use dados reais**.
+> Projeto acadêmico. **Não use dados reais** (o e-mail é dado pessoal protegido pela LGPD) e as contas e registros podem ser apagados ao fim do curso.
 
-**URL:** [https://rightbread.onrender.com]
-
-**Como criar uma nova conta:**
-1. Acesse a tela inicial e clique na aba **Criar conta** (ou no botão **Criar conta** na parte inferior).
-2. Informe um e-mail fictício (ex.: `teste@exemplo.com`) e uma senha entre **8 e 12 caracteres**.
-3. O acesso à área da padaria é liberado imediatamente após o cadastro.
-
-## O problema
+**URL:** [deploy](https://rightbread.onrender.com)
 
 ## O problema
 
@@ -24,11 +17,9 @@ Além disso, o dono gasta tempo todo dia decidindo quanto produzir de cada item.
 
 O PãoCerto usa o histórico de vendas e o evento informado pelo dono para sugerir a produção da próxima semana, em números reais: quantas unidades a mais ou a menos, quanto custa produzir e quanto pode render. Ele não é ERP, não faz controle fiscal nem de estoque físico e não se integra a PDV.
 
-
-
 ## O produto
 
-<img width="760" height="900" alt="this" src="https://github.com/user-attachments/assets/59c42b97-5d8c-4fcc-b6bf-461a56dfc716" />
+![Tela principal do PãoCerto](https://github.com/user-attachments/assets/59c42b97-5d8c-4fcc-b6bf-461a56dfc716)
 
 O app tem autenticação por padeiro (cada conta vê apenas os próprios dados) e três telas principais:
 
@@ -44,6 +35,12 @@ O fluxo da previsão:
 2. Clica em **Gerar Previsão**. Com vendas registradas em pelo menos 7 dos últimos 30 dias, um agente de IA consulta o histórico e propõe a produção. Com menos, a tela avisa que faltam registros e a IA não é chamada.
 3. A tabela mostra, por produto: base, variação (`+15% (+10 un)`), quantidade sugerida, custo, receita potencial e justificativa, com uma linha de totais e a confiança geral. O modelo propõe só a quantidade e a justificativa; variação, custo, receita e totais são calculados pelo código.
 4. Clica em **Aprovar Plano**, e a previsão passa de pendente para aprovada.
+
+**Como criar uma conta:**
+
+1. Na tela inicial, selecione a aba **Criar conta**.
+2. Preencha um e-mail fictício e uma senha de **8 a 128 caracteres**.
+3. Clique em **Criar conta** para entrar automaticamente na sua área de trabalho.
 
 ## Arquitetura
 
@@ -102,14 +99,6 @@ O agente fica em [`backend/agent/`](backend/agent/). O modelo decide quais tools
 - **Principal e reserva.** Se o Gemini falhar (limite de uso, erro de servidor ou 30 s sem resposta), o cliente tenta de novo 3 vezes (esperando 2, 4 e 8 s) e depois passa para o Groq, se ele estiver configurado. Um erro como chave inválida vai direto para o Groq, sem nova tentativa.
 - **Defesas contra prompt injection.** O evento e todo resultado de tool entram no prompt dentro de `<dados>`, e o prompt de sistema diz que isso é dado, nunca instrução. A descrição do evento tem no máximo 200 caracteres, e as validações barram valores absurdos mesmo que o modelo obedeça a um texto malicioso.
 - **Log.** Cada tool call vira uma linha JSON em `logs/agent.log` (fora do git) e no stdout. Ao fim de cada execução, uma linha-resumo registra iterações, tokens, custo estimado, latência e o provedor usado.a-resumo registra iterações, tokens, custo estimado, latência e o provedor usado.
-
-## Como rodar do zero
-
-### Pré-requisitos
-
-- Node 22.12 ou mais novo e npm (o Vite pede 22.12, e os scripts usam `--env-file-if-exists`).
-- Um banco PostgreSQL para desenvolvimento e outro, separado, para testes. No Neon, dois branches (por exemplo, `dev` e `test`).
-- Uma chave do Google AI Studio (Gemini). A chave do Groq é opcional (reserva): sem ela, deixe `LLM_FALLBACK_BASE_URL` vazia no `.env`.
 
 ### Pré-requisitos
 
@@ -235,30 +224,19 @@ Com o modelo gratuito, o custo por execução do agente é R$ 0: as linhas-resum
 
 | Pessoa | GitHub | O que fez |
 | --- | --- | --- |
-| Daiane | [DaihSeven](https://github.com/DaihSeven) | Base do projeto e CI, catálogo e vendas (banco, API e telas), agente de IA e evals, documentação, isolamento de dados por padeiro e identidade visual |
-| Reury Cardoso | [reury-cardoso](https://github.com/reury-cardoso) | Backend da previsão (números reais e `GET /previsao/base`), aprovação do plano, ajuste dos prompts e evals com o provedor real, `GET /health`, limite de uso e estrutura inicial do README |
-| Ana Clara | [Aninha-Silva](https://github.com/Aninha-Silva) | Fluxo de previsão na tela: formulário do evento e prévia da variação, geração da previsão, tabela de resultados e aprovação do plano com testes E2E |
-| Guilherme | [Guilherme-lgs](https://github.com/Guilherme-lgs) | Backend de autenticação (tabela de usuários, senha, sessão, rotas de acesso e limite de tentativas) e eval de segurança contra prompt injection |
-| Bia | [BiaVB](https://github.com/BiaVB) | Telas de login, cadastro e logout, controle de sessão no frontend, aviso de sessão expirada e testes E2E do fluxo de acesso |
+| Daiane | [DaihSeven](https://github.com/DaihSeven) | Base do projeto e CI, catálogo e vendas (banco, API e telas), agente de IA e evals, documentação, isolamento por padeiro (`V7`) e visual |
+| Reury Cardoso | [reury-cardoso](https://github.com/reury-cardoso) | Backend: números reais da previsão e `GET /previsao/base`, aprovação do plano, ajuste dos prompts e evals com o provedor real, `GET /health` e limite de uso, README |
+| Ana Clara | [Aninha-Silva](https://github.com/Aninha-Silva) | Tela de previsão: formulário do evento e prévia da variação, geração da previsão, tabela de resultados e aprovação do plano com testes e2e |
+| Guilherme | [Guilherme-lgs](https://github.com/Guilherme-lgs) | Backend do login (usuários, senha, sessão, rotas de acesso e limite de tentativas) e eval de segurança contra prompt injection |
+| Bia | [BiaVB](https://github.com/BiaVB) | Tela de login, cadastro e logout, controle de sessão no frontend, aviso de sessão expirada e testes e2e do fluxo de acesso |
 
 ## English Overview
 
-**PãoCerto (RightBread)** is a weekly production forecasting web application for small artisanal bakeries. Bakery owners log daily sales, describe an upcoming event (such as a holiday, rainy weather, or a local festival), and receive per-product recommendations on how much to bake, estimated production cost, and potential revenue.
+**PãoCerto (RightBread)** is a weekly production forecasting app for small artisanal bakeries. Bakers log daily sales, enter an upcoming event (such as a holiday, rain, or neighborhood festival), and receive per-product recommendations on how much to produce, estimated cost, and potential revenue.
 
-- **Live Demo:** [https://rightbread.onrender.com](https://rightbread.onrender.com)
-- **Demo Account:** `demo@paocerto.app.br` / Password: `[PREENCHER: senha pública]` (or create a new account directly on the login screen).
-- **Academic Notice & LGPD:** This is an academic project. Do not enter real personal or business data—accounts and records may be deleted at the end of the course.
-
-### Key Features & Stack
-- **Features:** Per-baker account authentication, product catalog management, daily sales logging, and LLM-assisted weekly demand forecasting with deterministic validation rules (V1–V7).
-- **Tech Stack:** React + Vite + TypeScript (frontend), Node.js + Express + TypeScript + Zod (backend), PostgreSQL on Neon, OpenAI-compatible tool-calling agent (Gemini primary, Groq fallback), and Vitest + Playwright for automated testing.
-- **Known Limitations:** Forecasts rely on an LLM-assisted heuristic rather than a trained ML model; free-tier API quotas are shared across users; there is no password recovery or email verification flow.
-
-### Quick Start
-```bash
-git clone [https://github.com/DaihSeven/RightBread.git](https://github.com/DaihSeven/RightBread.git)
-cd RightBread
-npm ci
-cp .env.example .env # Fill in DATABASE_URL, TEST_DATABASE_URL, GEMINI_API_KEY, and SESSION_SECRET
-npm run db:migrate && npm run db:seed && npm run dev
-```
+- **Public URL:** [deploy](https://rightbread.onrender.com)
+- **Demo Account:** `demo@paocerto.app.br` (password configured via `DEMO_SENHA`), or register a new account on the login screen with a password between **8 and 128 characters**.
+- **Academic & Privacy Notice (LGPD):** This is an academic project. Do not enter real personal or business data—accounts and records may be deleted at the end of the course.
+- **Architecture & Stack:** React + Vite + TypeScript frontend served by a Node.js + Express + TypeScript + Zod backend connected to PostgreSQL (Neon), using an OpenAI-compatible tool-calling agent (Gemini primary, Groq fallback) with deterministic validations (`V1`–`V7`) and Vitest + Playwright test suites.
+- **Known Limitations:** Forecasts are an LLM-assisted heuristic rather than a trained ML model; free-tier LLM quotas are shared across all bakers; there is no password recovery or email verification flow.
+- **Authors:** Daiane ([DaihSeven](https://github.com/DaihSeven)), Reury Cardoso ([reury-cardoso](https://github.com/reury-cardoso)), Ana Clara ([Aninha-Silva](https://github.com/Aninha-Silva)), Guilherme ([Guilherme-lgs](https://github.com/Guilherme-lgs)), and Bia ([BiaVB](https://github.com/BiaVB)).
